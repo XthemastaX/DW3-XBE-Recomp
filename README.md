@@ -1,0 +1,80 @@
+# Dynasty Warriors 3 - XBE Recomp
+
+An unofficial native PC port of **Dynasty Warriors 3**, statically recompiled from the original Xbox version, with
+the content of **Xtreme Legends** ported over from the PS2. It runs as a normal Windows program, with no emulator.
+
+> [!NOTE]
+> No game files are included. You need your own disc images: Dynasty Warriors 3 (USA, Xbox) and, optionally,
+> Dynasty Warriors 3: Xtreme Legends (USA, PS2). The setup does the rest.
+
+## Highlights
+
+- **Xtreme Legends on top of the Xbox game:** its stages, Musou stories, challenges, items, bodyguards, 5th weapons
+  and Very Hard. Play XTREME or ORIGINAL from the main menu.
+- **Modern display:** any resolution, true 16:9 with menus and HUD laid out for it, high refresh rates, and
+  rendering at up to 200% of your screen's resolution.
+- **Better visuals:** dynamic shadows, sharp text, texture filtering and support for texture packs.
+- **Play your way:** Xbox, PlayStation and Switch controllers, or keyboard and mouse with your own key bindings.
+  Button prompts can match what you use. The right stick turns the camera.
+- **Built-in mods:** gameplay changes, fixes, battle music and CPU officer costumes, all switchable in the game.
+  There's even a loading screen minigame, rebuilt from pictures the original left unused.
+- **Optional add-ons:** language packs (German, French, Japanese, Korean and Chinese), voice packs and extra
+  costumes, as separate downloads. Extract them into the game folder.
+
+Press **F1** for settings and **F2** for mods. Every option is explained in [OPTIONS.md](OPTIONS.md). To make your own
+mods, see [MODDING.md](MODDING.md).
+
+*This is a fan project, not affiliated with or endorsed by Koei Tecmo.*
+
+## What you need
+
+- **Dynasty Warriors 3 (USA)** for the original Xbox (required).
+- **Dynasty Warriors 3: Xtreme Legends (USA)** for the PS2, SLUS-20617 (optional: the Xtreme Legends content). A
+  plain XL disc works, and so does an image that also has the base game on it.
+
+Only these releases work: the port is made from them. European (PAL), Japanese, translated or modded images are
+refused, and the setup names what it found.
+
+## Installation
+
+1. Download `DW3_PC_Port.zip` from the [latest release](../../releases/latest) (not "Source code") and extract it whole into a folder of its own. Any drive and folder name works, for example `D:\Games\DW3`
+   (about 10 GB free space needed during setup). Keep the path short and in English letters, and outside Program Files
+   and OneDrive. You can move or rename the folder later.
+2. Run `Setup.bat`. In its window, pick your Xbox image and, for Xtreme Legends, your XL image, then **Install**.
+   The base game takes a minute; with Xtreme Legends about 10 minutes (it converts XL's stages, voices and movies).
+   If it stops, fix what it says and run it again: it continues where it stopped.
+3. Run `DW3.exe`. The first start compiles the game's code for your PC (a few minutes, once).
+
+Nothing else needs installing: the setup brings its own Python. To add Xtreme Legends later, run the setup again
+with both images.
+
+## Extras
+- **Boot Splash** - Place a `splash.png` (or `.bmp`) beside the exe to display a splash screen at launch.
+- **Window icon** - The setup makes `DW3.ico` from your disc's save icon; replace it with any icon you like.
+
+## System Requirements
+
+### Minimum
+- **OS:** Windows 10 or 11, 64-bit.
+- **Processor:** 64-bit with SSE4.2: Intel Core from about 2009, AMD from about 2011.
+- **Graphics:** a card or chip with Direct3D 12 support. The built-in graphics of Intel processors before the 5th
+  generation (2015) don't have it: those PCs need a graphics card.
+- **Disk:** during the setup about 3 GB free for the base game, 10 GB with Xtreme Legends. Once installed it takes about
+  2.5 GB, or 3 to 4 GB with Xtreme Legends.
+
+### For the best performance
+- Battles with big crowds lean on one processor core more than on the number of cores, so a faster processor helps most.
+- High Refresh Rate, render scaling above 100% and the higher shadow settings are work for the graphics card. If the
+  game slows down, lower those first (F1, or PC Options in the game).
+- The log in the `logs` folder beside `DW3.exe` starts with your PC's processor, memory and graphics card: please send
+  it along when you report a problem.
+
+## Credits
+
+- Concept and direction: XthemastaX. Built with Claude (Anthropic).
+- **Michael** for his DW3 and XL PS2 codes, and **Gate Captain** for More Free Mode Battles and the 16:9 menu layout,
+  ported here with their permission.
+- [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp), the recompiler and runtime this is built on.
+- [XenonRecomp](https://github.com/hedge-dev/XenonRecomp) for the overridable function layout and instruction hooks.
+- [Zydis](https://github.com/zyantific/zydis) for decoding x86 instructions, [toml++](https://github.com/marzer/tomlplusplus) for the configs, [Dear ImGui](https://github.com/ocornut/imgui) for the settings overlay and [SDL](https://github.com/libsdl-org/SDL) for the window, input and controllers.
+- The setup's Python packages: [NumPy](https://numpy.org), [SciPy](https://scipy.org), [Pillow](https://python-pillow.org), [OpenCV](https://opencv.org) (with FFmpeg) and [Capstone](https://www.capstone-engine.org).
