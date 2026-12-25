@@ -37,7 +37,7 @@ refused, and the setup names what it found.
 
 ## Installation
 
-1. Download `DW3_PC_Port.zip` from the [latest release](../../releases/latest) (not "Source code") and extract it whole into a folder of its own. Any drive and folder name works, for example `D:\Games\DW3`
+1. Download `DW3_PC_Port.zip` from the [latest release](https://github.com/XthemastaX/DW3-XBE-Recomp/releases/latest) (not "Source code") and extract it whole into a folder of its own. Any drive and folder name works, for example `D:\Games\DW3`
    (about 10 GB free space needed during setup). Keep the path short and in English letters, and outside Program Files
    and OneDrive. You can move or rename the folder later.
 2. Run `Setup.bat`. In its window, pick your Xbox image and, for Xtreme Legends, your XL image, then **Install**.
