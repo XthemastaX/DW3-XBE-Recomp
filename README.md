@@ -21,6 +21,12 @@ the content of **Xtreme Legends** ported over from the PS2. It runs as a normal 
 - **Optional add-ons:** language packs (German, French, Japanese, Korean and Chinese), voice packs and extra
   costumes, as separate downloads. Extract them into the game folder.
 
+> [!NOTE]
+> Installing Xtreme Legends doesn't unlock everything right away. Its Musou stories belong to the "Other" characters
+> (Diao Chan, Lu Bu, Dong Zhuo, Yuan Shao, Zhang Jiao, Meng Huo and Zhu Rong), and each of them must be unlocked in the
+> game before you can play them, like in the 2026 Remaster. Until you have one of them, choosing XTREME in Musou Mode or
+> Free Mode tells you to play ORIGINAL first.
+
 Press **F1** for settings and **F2** for mods. Every option is explained in [OPTIONS.md](OPTIONS.md). To make your own
 mods, see [MODDING.md](MODDING.md).
 
