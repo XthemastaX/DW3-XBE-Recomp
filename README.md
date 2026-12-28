@@ -18,6 +18,7 @@ the content of **Xtreme Legends** ported over from the PS2. It runs as a normal 
   Button prompts can match what you use. The right stick turns the camera.
 - **Built-in mods:** gameplay changes, fixes, battle music and CPU officer costumes, all switchable in the game.
   There's even a loading screen minigame, rebuilt from pictures the original left unused.
+- **Mods by other players:** new models, textures and music, and code mods written in Lua or as opcode changes.
 - **Optional add-ons:** language packs (German, French, Japanese, Korean and Chinese), voice packs and extra
   costumes, as separate downloads. Extract them into the game folder.
 
@@ -28,7 +29,7 @@ the content of **Xtreme Legends** ported over from the PS2. It runs as a normal 
 > Free Mode tells you to play ORIGINAL first.
 
 Press **F1** for settings and **F2** for mods. Every option is explained in [OPTIONS.md](OPTIONS.md). To make your own
-mods, see [MODDING.md](MODDING.md).
+mods, see [MODDING.md](MODDING.md) and, for code mods, [CODE_MODS.md](CODE_MODS.md).
 
 *This is a fan project, not affiliated with or endorsed by Koei Tecmo.*
 
@@ -82,5 +83,5 @@ with both images.
   ported here with their permission.
 - [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp), the recompiler and runtime this is built on.
 - [XenonRecomp](https://github.com/hedge-dev/XenonRecomp) for the overridable function layout and instruction hooks.
-- [Zydis](https://github.com/zyantific/zydis) for decoding x86 instructions, [toml++](https://github.com/marzer/tomlplusplus) for the configs, [Dear ImGui](https://github.com/ocornut/imgui) for the settings overlay and [SDL](https://github.com/libsdl-org/SDL) for the window, input and controllers.
+- [Zydis](https://github.com/zyantific/zydis) for decoding x86 instructions, [toml++](https://github.com/marzer/tomlplusplus) for the configs, [Dear ImGui](https://github.com/ocornut/imgui) for the settings overlay, [Lua](https://www.lua.org) for the code mods and [SDL](https://github.com/libsdl-org/SDL) for the window, input and controllers.
 - The setup's Python packages: [NumPy](https://numpy.org), [SciPy](https://scipy.org), [Pillow](https://python-pillow.org), [OpenCV](https://opencv.org) (with FFmpeg) and [Capstone](https://www.capstone-engine.org).

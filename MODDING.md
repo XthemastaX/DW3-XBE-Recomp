@@ -78,5 +78,5 @@ extract it into their `mods\` folder.
 
 ## Not yet
 
-- Code mods (plugins that change how the game plays) are planned.
+- Programs of your own (DLLs) can't be loaded. Mods that change how the game plays are Lua scripts and opcode changes: see CODE_MODS.md.
 - Saves and settings can't be changed by a mod.

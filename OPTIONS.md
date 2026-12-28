@@ -77,7 +77,7 @@ Battles, and the 16:9 menu layout), the DW3 Remaster's two items, and the PC por
 |---|---|---|---|
 | More Free Mode battles | Gate Captain | **on** | Mountain Bandit Campaign, Rogue Fortress and Pirate Attack in Free Mode. |
 | Any officer as Warrior bodyguard | PC port | off | Free Mode's WARRIOR BODYGUARD list has every unlocked officer in every battle, your own and your allies included. |
-| Joint Musou with your Warrior bodyguard | PC port | off | One player: the joint Musou is also ready when your Warrior fills their Musou gauge fighting, once after a full-Musou pickup, and while an Imperial Seal lasts (normally once for every 100 K.O.s). Your gauge pulses green when it is. |
+| Joint Musou with your Warrior bodyguard | PC port | off | The joint Musou with your Warrior is also ready when they fill their Musou gauge fighting, once after a full-Musou pickup, and while an Imperial Seal lasts (normally once for every 100 K.O.s). Your gauge pulses green when it is. With two players, each has it with their own Warrior (Bodyguards: Xbox). |
 | No pause before a Musou attack | Michael | off | No freeze when you start a Musou attack (a joint Musou keeps it). |
 | Pick up items while mounted | Michael | off | Ride over items to pick them up, as in DW4 / DW5. |
 | Show all officers on the map | Michael | off | Sub-officers get officer dots on the full map. |
@@ -104,14 +104,24 @@ Battles, and the 16:9 menu layout), the DW3 Remaster's two items, and the PC por
 | Nu Wa's Warriors Orochi 2 costume | PC port | on | Needs the Nu Wa add-on pack in `mods\wo2_nuwa`. |
 | ... DW5 XL Rapier moveset | PC port | on | With that costume, Nu Wa fights with DW5 XL's Rapier moves (needs the pack's DW5 files). |
 | Lu Bu's Dynasty Warriors 2 costume | PC port | on | His DW2 model and moveset. Needs the DW2 Lu Bu add-on pack in `mods\dw2_lubu`. |
+| CPU officers' costumes... | PC port | the game's own | In its own window: the look of each of the 41 officers when the computer plays them. Another color, or a costume from an add-on pack. |
 | Battle and menu music... | PC port | the game's own | The music battles play (one track for all battles, and per stage) and the menus' (main menu, Musou / Free Mode select and briefing, results, Options and Database, Game Over), plus the victory and defeat jingles. Any DW3 track, an add-on pack's (`mods\<pack>\music`) or another Dynasty Warriors game's that the setup imported (`music\<game>`, e.g. DW4's from your DW4 disc; a quieter game's music is raised to DW3's loudness). From the next battle; a menu's from the next time its music starts. |
 | ... Music volume | PC port | 100% | In that window: how loud all music plays, 0 to 400% of the game's own BGM volume, if it is too quiet against the sound effects. At once; over 100% a limiter keeps it from crackling. Sound effects, voices and movies stay as they are. **Only in battles** (off) leaves the menus, briefing and results at the game's own volume. |
 | ... Origins themes (*) | PC port | 100% | In that window, once Origins' music is imported: the volume of its battle themes marked *, in place of Music volume. They are quieter when only some of their instruments play. |
-| ... Music follows the battle | PC port | **on** | In that window, once Dynasty Warriors: Origins' music is imported: its battle themes marked * change with the battle, as in Origins. Fewer instruments with few enemies around you, drums alone in a duel, no lead in your Musou attack, percussion and orchestra up near the enemy commander, no drums while paused. Off: the full mix. |
+| ... Origins state (*) | PC port | **Dynamic** | In that window, once Dynasty Warriors: Origins' music is imported: how its battle themes marked * play. Dynamic: they change with the battle, as in Origins. Fewer instruments with few enemies around you, drums alone in a duel, no lead in your Musou attack, percussion and orchestra up near the enemy commander, no drums while paused. Or one version all the time: Normal (all instruments), State 1, State 2, Out of combat, Duel, Rage, Climax or Paused. A change is heard at once. |
+| Bodyguards as strong as their player | PC port | off | Bodyguards' hits are normally too weak to stagger officers. **Always**: they get their weapon's attack bonus, at least their player's attack and defense, full damage on officers and a player's protection when low on life. This makes battles easier. At once. |
+| Draw distance | Michael | the game's | How far the battlefield is drawn before the fog. **Medium** and **Highest** go further, in split screen too. Highest is experimental: scenery or objects may still go missing in a few places. |
+| Play as NPCs | Michael | off | Player 1 or 2 plays as any officer or troop the CPU uses, with a choice of weapon, voice and moves. From the next battle. |
 
 The costume mods do nothing until their add-on pack is installed. Their costume picker (left / right on the
 character select) is part of the Xtreme Legends content, so they need the game set up with your XL disc; they work
 with XL content on or off.
+
+Two more pages in F2 are for mods you install in the `mods` folder:
+
+- **Data mods** replace models, textures, sounds and other files. They change at the next start. To make one, see MODDING.md.
+- **Code mods** change how the game plays, with Lua scripts or opcode changes. They are off until you turn them on. A new
+  one may need a restart: **Restart now** appears below the list. To make one, see CODE_MODS.md.
 
 ## Folders beside DW3.exe
 
