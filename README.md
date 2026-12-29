@@ -76,6 +76,29 @@ with both images.
 - The log in the `logs` folder beside `DW3.exe` starts with your PC's processor, memory and graphics card: please send
   it along when you report a problem.
 
+## Source code
+
+- `dw3`: the game's code (C++) and its configs. `dw3\sdk` is [Xbox XBE Recomp](https://github.com/TGP482/XboxXBERecomp)
+  (MIT) with this port's changes.
+- `tools`: the setup and the scripts that convert the Xtreme Legends content from your disc.
+
+To build it you need Visual Studio 2022 with **Desktop development with C++**, **C++ Clang tools for Windows** and
+**C++ CMake tools for Windows**, and [Git](https://git-scm.com/download/win).
+
+1. Install the port from its [latest release](https://github.com/XthemastaX/DW3-XBE-Recomp/releases/latest), with both
+   your discs.
+2. Copy the `assets` folder of that installation to `dw3\assets`. The code is built from its `default.xbe`.
+3. Run `dw3\build.bat`. `DW3.exe`, `DW3.dll` and the `compiler` folder are written to `dw3\out\build\release`.
+4. To play your build, copy those three over the ones in the installation.
+
+Forks are welcome. Please don't put game files or anything made from them into a fork, and keep the licence texts.
+
+## Licence
+
+The port's own code is under the [MIT licence](LICENSE). The parts by others keep their own licences, listed in
+[THIRD_PARTY.txt](THIRD_PARTY.txt). None of this covers the game itself: Dynasty Warriors 3 and Xtreme Legends belong to
+Koei Tecmo.
+
 ## Credits
 
 - Concept and direction: XthemastaX. Built with Claude (Anthropic).

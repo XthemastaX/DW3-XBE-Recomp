@@ -1,0 +1,64 @@
+# XDK 4039 library data layouts the runtime reads or writes. Each value is proven by the Knockout Kings 2002
+# retail v2 default.xbe (title 4541000A, md5 81e98d17ea0191678cce8f699cf94546) code at the address given.
+# Keys left out are not proven yet; the runtime stops with "<key> is unknown for this image" where it first needs one.
+# Not yet proven: CDevice_DisplayFlags, CDevice_VBlankCount, CDevice_Field, CDevice_GammaRamps, CDevice_GammaPending,
+# PixelShader_Definition.
+[layout]
+# PLACEHOLDERS, NOT PROVEN. Direct3D_CreateDevice requires them, but only the runtime's D3DDevice_SetIndices reads or
+# writes them, and KK2002 links no D3DDevice_SetIndices (XbSymbolDatabase's 3911 and 4034 patterns find none), so for
+# this title they are never touched. Values follow the shifts proven below (early fields unchanged, the shader block
+# +0x178 from 4831). A 4039 title that has SetIndices must prove them first (3911 kept the index buffer at +0x47C).
+CDevice_BaseVertex        = 0x1C
+CDevice_IndexBuffer       = 0x504
+CDevice_Size              = 0x2C60 # D3DDevice_Release 0x1A2D4A clears 0xB18 dwords of the device; D3D__pDevice follows at 0x1AFD20 + 0x2C60
+# D3D8 CDevice, the static device D3D__pDevice points at (Direct3D_CreateDevice 0x1A2B10 stores 0x1AFD20 there)
+CDevice_Push              = 0x0    # D3DDevice_SetTexture 0x1A3932 reads it, compares with +4, calls MakeSpace 0x1A7AF0
+CDevice_PushThreshold     = 0x4    # D3DDevice_SetTexture 0x1A3934 compares the push pointer with it
+CDevice_ZScale            = 0x5C4  # D3D_UpdateProjectionViewportTransform 0x1A5CB6 scales MaxZ - MinZ by it
+CDevice_SuperSampleX      = 0x5CC  # D3D_UpdateProjectionViewportTransform 0x1A5C66 scales the viewport width by it
+CDevice_SuperSampleY      = 0x5D0  # D3D_UpdateProjectionViewportTransform 0x1A5C8C scales the viewport height by it
+CDevice_Transforms        = 0x8D0  # D3DDevice_SetTransform 0x1A2BB6 copies 16 dwords to +0x8D0 + type * 64
+CDevice_Textures          = 0xBF8  # D3DDevice_SetTexture 0x1A38F0 reads, 0x1A3929 stores [stage]
+CDevice_Palettes          = 0xC08  # D3DDevice_SetPalette 0x1A3A6D reads, 0x1A3AA5 stores [stage]
+CDevice_RenderTarget      = 0x21F0 # D3DDevice_SetRenderTarget 0x1A2F76 reads the old one; D3DDevice_SetViewport 0x1A378A compares it with the back buffer
+CDevice_Depth             = 0x21F4 # D3DDevice_SetBackBufferScale 0x1A4AF2 reads it beside the render target (0x1A4B02); 4831's RenderTarget + 4
+CDevice_BackBuffer        = 0x21FC # D3DDevice_GetBackBuffer 0x1A34AD returns it for index 0
+CDevice_FrontBuffer       = 0x2200 # D3DDevice_GetBackBuffer 0x1A34AD returns it for index -1
+CDevice_AutoDepth         = 0x2208 # CDevice_InitializeFrameBuffers 0x1A9880 and 0x1A9B42 store the depth buffer
+CDevice_SwapCount         = 0x2C38 # D3DDevice_Swap 0x1A4980 increments it, 0x1A49B0 returns it
+CDevice_Flags             = 0x8    # Direct3D_CreateDevice 0x1A2B05 ors BehaviorFlags & 0x10 into it (0x1AFD28), D3DDevice_SetVertexShaderConstant 0x1A5A8A tests that bit
+CDevice_Time              = 0x30   # D3DDevice_SetTexture 0x1A3903 stamps the released texture with it
+CDevice_PixelShader       = 0x4E8  # D3DDevice_SetPixelShader 0x1A7304 stores the handle
+CDevice_VertexShader      = 0x4F8  # D3DDevice_SelectVertexShader 0x1A5659 stores the current one, D3DDevice_SetVertexShader 0x1A5921 reads it
+CDevice_BackBufferScale   = 0x5DC  # D3DDevice_SetBackBufferScale 0x1A4AFC stores the X scale, 0x1A4B0A the Y scale at +4; CDevice_InitializeFrameBuffers 0x1A97FA, 0x1A9813
+CDevice_Viewport          = 0xB50  # D3DDevice_SetViewport 0x1A387B to 0x1A389F stores X, Y, Width, Height, MinZ, MaxZ; D3DDevice_GetViewport 0x1A2CBB copies 6 dwords
+CDevice_Material          = 0xB70  # D3DDevice_SetMaterial 0x1A2CDC copies 17 dwords to it, D3DDevice_GetMaterial 0x1A2D0B copies them back
+CDevice_ScreenSpaceOffset = 0xB68  # D3DDevice_SetScreenSpaceOffset 0x1A3F23 stores x, 0x1A3F33 y at +4
+CDevice_VBlankCallback    = 0x25AC # XbSymbolDatabase m_VBlankCallback_OFFSET; the vertical blank event follows at +4
+CDevice_VBlankEvent       = 0x25B0 # D3DDevice_BlockUntilVerticalBlank 0x1A2D77 waits on it, 0x1A2D6B clears its SignalState
+# D3D8 globals
+# D3DRS numbering of this build, which the runtime translates to 4831's (D3D_RenderState at 0x1B2D80, 4 bytes a
+# state). XbSymbolDatabase's D3DRS_* variables and D3D_InitDefaultState 0x1A9550 (defaults table 0x1AF0E8 for states
+# 57..145, skipping 116 and 135) show: deferred 82..115 are 4831's 92..125 (no SwathWidth, no unused slots),
+# PresentationInterval 116 (the defaults table holds DEADBEEF there), complex 117..138 are 4831's 136..157,
+# no SampleAlpha, then 139..145 are 4831's 159..165.
+RenderState_DeferredFirst      = 82  # D3DRS_FogEnable at 0x1B2EC8; SetRenderStateNotInline 0x1A5BE5 treats < 0x52 as simple
+RenderState_PresentationInterval = 116
+RenderState_ComplexFirst       = 117 # D3DRS_PSTextureModes at 0x1B2F54
+RenderState_LineWidth          = 138 # last before Dxt1NoiseEnable (139, at 0x1B2FAC); defaults table holds 1.0
+RenderState_Max                = 146 # D3DRS_DoNotCullUncompressed (145) at 0x1B2FC4 is the last
+DirtyFlags_Texture        = 0x4800 # D3DDevice_SetTexture 0x1A3965 ors it into D3D__DirtyFlags
+TextureState_Stage        = 32     # D3DDevice_SetTextureStageStateNotInline 0x1A650B: [stage * 32 + type] dwords
+Stream_Size               = 12     # D3DDevice_SetStreamSource 0x1A556A indexes the stream table by n * 12
+Stream_Stride             = 0x0    # D3DDevice_SetStreamSource 0x1A55B2 stores Stride
+Stream_Buffer             = 0x8    # D3DDevice_SetStreamSource 0x1A55B8 stores the vertex buffer
+# DSOUND
+CDirectSoundStream_Vtable  = 0x0   # CDirectSoundStream constructor 0x16BC87 stores the first vtable
+CDirectSoundStream_Vtable2 = 0x4   # CDirectSoundStream constructor 0x16BC80 stores the second vtable
+EffectsImage_Skip0         = 0x804 # 0x16CDFA adds this dword count
+EffectsImage_Skip1         = 0x80C # 0x16CDF4 loads this dword count
+EffectsImage_Desc          = 0x818 # 0x16CE02: descriptor at image + 0x818 + (Skip0 + Skip1) * 4
+# XAPI XPP device type record
+XPP_Current               = 0x0    # XGetDevices 0x1B644A returns it
+XPP_Changed               = 0x4    # XGetDevices 0x1B644C clears it, XGetDeviceChanges 0x1B646A tests it
+XPP_Previous              = 0x8    # XGetDevices 0x1B6452 copies Current into it

@@ -1,0 +1,9 @@
+# game files, builds and anything made from the player's discs stay out
+/release/
+*.iso
+*.xbe
+*.exe
+*.dll
+*.zip
+__pycache__/
+.claude/

@@ -1,0 +1,4398 @@
+# Recompiler input for default.xbe, written by xbe_symbols
+
+[xbe]
+path = "assets/default.xbe"
+title = 0x4B4F0003
+entry = 0xEFCCE
+xdk = 4721
+out = "generated/game"
+partitions = 32
+code_sections = [".text", "D3D", "D3DX", "XGRPH", "DSOUND", "WMVDEC", "XMV", "XPP"]
+library = "DW3.dll"  # <exe>.dll, which the executable delay loads
+
+# extra entry points
+[functions]
+# reached only through pointers: XL Wu Zhang's shooting-star event (indirect call from 0x91120)
+"0x59C50" = "sub_00059C50"
+
+# the calls the players' code mods get at the addresses they name (src/game/code_mods.cpp): no [[hook]] here uses them,
+# the start-up build adds those
+[[host_call]]
+call = "Dw3ModHook"
+arg = true
+[[host_call]]
+call = "Dw3ModSkip"
+arg = true
+returns = true
+
+# functions the host replaces or calls by name, 0 where the image has none
+# Taller battle view (src/game/taller_view.cpp): full height camera layouts, viewports and no 16 line offset
+[[hook]]  # camera layout read (layout number -> table 0x221138)
+at = 0x706A8
+call = "Dw3TallerTable"
+[[hook]]  # second camera layout read
+at = 0x717E9
+call = "Dw3TallerTable"
+[[hook]]  # camera init: default half height 224
+at = 0xE1F6A
+call = "Dw3TallerCameraInit"
+after = true
+[[hook]]  # weapon swing trail projection: its view height 448 / 224 -> 480 / 240
+at = 0x854A1
+call = "Dw3TallerTrail"
+[[hook]]  # a node's local matrix made from its motion: Hu Tao's hips at her own height (src/game/hutao.cpp)
+at = 0x74C79
+call = "Dw3HuTaoHips"
+[[hook]]  # ... the Raiden Shogun's (src/game/raiden.cpp)
+at = 0x74C79
+call = "Dw3RaidenHips"
+[[hook]]  # all of an actor's local matrices made: Hu Tao's hands onto the staff (src/game/hutao.cpp)
+at = 0x74CC8
+call = "Dw3HuTaoGrip"
+[[hook]]  # ... Kafka's fist on her katana's hilt (src/game/kafka.cpp)
+at = 0x74CC8
+call = "Dw3KafkaGrip"
+[[hook]]  # ... the Raiden Shogun's hands onto her polearm (src/game/raiden.cpp)
+at = 0x74CC8
+call = "Dw3RaidenGrip"
+[[hook]]  # ... last: a costume's weapon only in its own actor's hands, in its own look (src/game/weapon_guard.cpp)
+at = 0x74CC8
+call = "Dw3WeaponGuard"
+[[hook]]  # an actor's two weapons drawn: Kafka's pistols in her C6 (src/game/kafka.cpp)
+at = 0x8BE6B
+call = "Dw3KafkaPistols"
+[[hook]]  # the weapon's reach factor stored, its three readers: hits on things, hits on units, the swing trail
+at = 0x16058
+call = "Dw3HuTaoReachThings"
+[[hook]]
+at = 0x16235
+call = "Dw3HuTaoReachUnits"
+[[hook]]
+at = 0x857C8
+call = "Dw3HuTaoReachTrail"
+[[hook]]  # ... the Raiden Shogun's
+at = 0x16058
+call = "Dw3RaidenReachThings"
+[[hook]]
+at = 0x16235
+call = "Dw3RaidenReachUnits"
+[[hook]]
+at = 0x857C8
+call = "Dw3RaidenReachTrail"
+[[hook]]  # the weapon box copied and stretched, its three readers: to the katana's tip for Kafka (src/game/kafka.cpp)
+at = 0x16166
+call = "Dw3KafkaReachThings"
+[[hook]]
+at = 0x162E5
+call = "Dw3KafkaReachUnits"
+[[hook]]
+at = 0x85804
+call = "Dw3KafkaReachTrail"
+[[hook]]  # an attack's hit volumes made: her True Musou's lasers (src/game/kafka.cpp)
+at = 0x167A0
+call = "Dw3KafkaLasers"
+on_true = 0x168F2
+[[hook]]  # ... a hit that counts: her C2's slam, for the shockwave where the enemy lands
+at = 0x154E5
+call = "Dw3KafkaSlamHit"
+[[hook]]  # ... the reaction to a hit from behind (+1): her True Musou's stun keeps its own
+at = 0x155E2
+call = "Dw3KafkaStun"
+on_true = 0x155E7
+[[hook]]  # ... a hit on a unit on guard: her True Musou's end goes through
+at = 0x152B5
+call = "Dw3KafkaUnblockable"
+on_true = 0x15344
+[[hook]]  # ... the 5th weapon's flames on every hit of her C4
+at = 0x8B4D5
+call = "Dw3KafkaFlames"
+[[hook]]  # ... with it her C1's opening shot is Steel
+at = 0x1517C
+call = "Dw3KafkaSteel"
+on_true = 0x15192
+[[hook]]  # ... its glow
+at = 0x8B3C0
+call = "Dw3KafkaSteelGlow"
+on_true = 0x8B41C
+[[hook]]  # ... her C1's last shots and her C3's waves are lightning
+at = 0x15344
+call = "Dw3KafkaLightning"
+on_true = 0x1537B
+[[hook]]  # ... her C1's opening shot breaks a guard, Steel or not
+at = 0x152B5
+call = "Dw3KafkaGuardBreak"
+on_true = 0x152D4
+[[hook]]  # an action row linked to its motion clip: a number past the bank's end gets clip 0 (src/game/clip_guard.cpp)
+at = 0x443C1
+call = "Dw3ClipGuard"
+[[hook]]  # Hu Tao's C1 state (src/game/hutao.cpp): each frame of a unit's power-up timers
+at = 0x793F4
+call = "Dw3HuTaoBuffTick"
+[[hook]]  # ... a unit's new motion: the attack's record on fire
+at = 0x69A60
+call = "Dw3HuTaoBuffAttack"
+[[hook]]  # ... a charge attack's glow: the fire's
+at = 0x8B42E
+call = "Dw3HuTaoBuffGlow"
+on_true = 0x8B3D8
+[[hook]]  # ... her C2 through a guard while an Attack x2 is on
+at = 0x152B5
+call = "Dw3HuTaoUnblockable"
+on_true = 0x15344
+[[hook]]  # ... Versus Mode: her own Attack x2 does not double
+at = 0x14C7F
+call = "Dw3HuTaoNoDouble"
+on_true = 0x14C81
+[[hook]]  # ... Versus Mode: her fire burns at half
+at = 0x6A50E
+call = "Dw3HuTaoBurn"
+[[hook]]  # ... her True Musou's whirlwind: an enemy hit heals her
+at = 0x1541E
+call = "Dw3HuTaoHeal"
+[[hook]]  # ... and Boo Tao drawn beside it
+at = 0x8BE6B
+call = "Dw3HuTaoGhostDraw"
+[[hook]]  # the Raiden Shogun's C1 and C2 states (src/game/raiden.cpp): each frame of a unit's power-up timers
+at = 0x793F4
+call = "Dw3RaidenBuffTick"
+[[hook]]  # ... a unit's new motion: the attack's record on lightning
+at = 0x69A60
+call = "Dw3RaidenBuffAttack"
+[[hook]]  # ... her C1 is Steel
+at = 0x1517C
+call = "Dw3RaidenSteel"
+on_true = 0x15192
+[[hook]]  # ... a charge attack's glow: Steel's
+at = 0x8B3C0
+call = "Dw3RaidenSteelGlow"
+on_true = 0x8B41C
+[[hook]]  # Ziluan's C4 and C5 are Steel with a weapon that has it, as his C6 (src/game/ziluan.cpp)
+at = 0x1517C
+call = "Dw3ZiluanSteel"
+on_true = 0x15192
+[[hook]]  # ... their glow
+at = 0x8B3C0
+call = "Dw3ZiluanSteelGlow"
+on_true = 0x8B41C
+[[hook]]  # ... lightning's
+at = 0x8B3EA
+call = "Dw3RaidenLightningGlow"
+on_true = 0x8B3FA
+[[hook]]  # Hu Tao's retreat and death scenes: the women's motion ... (src/game/hutao.cpp)
+at = 0x615F0
+call = "Dw3HuTaoScene"
+[[hook]]  # ... and camera
+at = 0x61F10
+call = "Dw3HuTaoScene"
+[[hook]]  # ... the Raiden Shogun's retreat and death scenes (src/game/raiden.cpp)
+at = 0x615F0
+call = "Dw3RaidenScene"
+[[hook]]
+at = 0x61F10
+call = "Dw3RaidenScene"
+[[hook]]  # Hu Tao wearing: the dragon spears named Staff of Homa on her pages, three draws (src/game/hutao.cpp)
+at = 0x2BAD6
+call = "Dw3HuTaoNamesPage"
+[[hook]]
+at = 0x2D1A0
+call = "Dw3HuTaoNamesPanel"
+[[hook]]
+at = 0x7CC40
+call = "Dw3HuTaoNamesBox"
+[[hook]]  # ... the weapon grid (its pictures)
+at = 0x24290
+call = "Dw3HuTaoNamesGrid"
+[[hook]]  # ... the name drawn: the long one kept for a packet of its own
+at = 0x2C240
+call = "Dw3HuTaoNamesDraw"
+[[hook]]
+at = 0x2D3E8
+call = "Dw3HuTaoNamesDraw"
+[[hook]]
+at = 0x7CE7F
+call = "Dw3HuTaoNamesDrawBox"
+[[hook]]  # ... the page sent: the long one after it
+at = 0x2C9BA
+call = "Dw3HuTaoNamesSend"
+[[hook]]
+at = 0x2DC68
+call = "Dw3HuTaoNamesSend"
+[[hook]]
+at = 0x7D86C
+call = "Dw3HuTaoNamesSend"
+[[hook]]
+at = 0x7DCEF
+call = "Dw3HuTaoNamesSend"
+[[hook]]  # SetViewport call in the battle render loop: also marks a battle frame
+at = 0x70D6F
+call = "Dw3TallerBattleViewport"
+[[hook]]  # SetViewport call
+at = 0x70E9E
+call = "Dw3TallerViewport"
+[[hook]]  # SetViewport call
+at = 0xD7DDA
+call = "Dw3TallerViewport"
+[[hook]]  # SetViewport call
+at = 0x98B59
+call = "Dw3TallerViewport"
+[[hook]]  # SetViewport call
+at = 0xD7B37
+call = "Dw3TallerViewport"
+[[hook]]  # SetViewport call
+at = 0x1D28C
+call = "Dw3TallerViewport"
+[[hook]]  # SetViewport call
+at = 0x105FBD
+call = "Dw3TallerViewport"
+[[hook]]  # SetViewport call
+at = 0x105FFB
+call = "Dw3TallerViewport"
+[[hook]]  # a pickup's message over a character: its pieces side by side in 16:9 (src/game/taller_view.cpp)
+at = 0x7E694
+call = "Dw3PickupText"
+[[hook]]  # the menu loop of the preparation screen and the pause menu opens: the 16:9 edges layout (src/game/taller_view.cpp)
+at = 0x30B70
+call = "Dw3MenuOpen"
+[[hook]]  # the menu loop returned: closed
+at = 0x30E25
+call = "Dw3MenuClose"
+[[hook]]  # the menu loop returned: closed
+at = 0x30E70
+call = "Dw3MenuClose"
+
+[[hook]]  # the Equipment page opens (src/game/taller_view.cpp)
+at = 0x23C10
+call = "Dw3MenuEquipment"
+[[hook]]  # its Weapon page
+at = 0x1EAE0
+call = "Dw3MenuWeapon"
+[[hook]]  # its Item page
+at = 0x26A20
+call = "Dw3MenuItem"
+[[hook]]  # its Bodyguards page
+at = 0x21EA0
+call = "Dw3MenuBodyguards"
+[[hook]]  # its sub-page returned: back to its buttons
+at = 0x23D57
+call = "Dw3MenuEquipmentBack"
+[[hook]]  # a page of the menu opens (src/game/taller_view.cpp)
+at = 0x29EB0
+call = "Dw3MenuPage"
+[[hook]]  # a page of the menu opens (src/game/taller_view.cpp)
+at = 0x23350
+call = "Dw3MenuUnitInfo"
+[[hook]]  # a page of the menu opens (src/game/taller_view.cpp)
+at = 0x200A0
+call = "Dw3MenuPage"
+[[hook]]  # a page of the menu opens (src/game/taller_view.cpp)
+at = 0x24010
+call = "Dw3MenuPersonal"
+[[hook]]  # a page of the menu opens (src/game/taller_view.cpp)
+at = 0x25A80
+call = "Dw3MenuPage"
+[[hook]]  # a page of the menu opens (src/game/taller_view.cpp)
+at = 0x303D0
+call = "Dw3MenuPage"
+[[hook]]  # a page of the menu opens (src/game/taller_view.cpp)
+at = 0x30060
+call = "Dw3MenuPage"
+[[hook]]  # a page of the menu opens (src/game/taller_view.cpp)
+at = 0x30290
+call = "Dw3MenuPage"
+[[hook]]  # the menu loop's page call returned
+at = 0x30D27
+call = "Dw3MenuPageDone"
+[[hook]]  # the page closed, before the menu slides back in (0x30D22): the menu's layout
+at = 0x30D1C
+call = "Dw3MenuPageDone"
+[[hook]]  # the menu slid out for a page: the page's layout (src/game/taller_view.cpp)
+at = 0x30C83
+call = "Dw3MenuPageStart"
+
+[[hook]]  # Swap call: end of a frame
+at = 0xD7AB5
+call = "Dw3TallerSwap"
+[[hook]]  # Swap call: end of a frame
+at = 0xD7D9C
+call = "Dw3TallerSwap"
+[[hook]]  # Swap call: end of a frame
+at = 0xED1D0
+call = "Dw3TallerSwap"
+[[hook]]  # Swap call: end of a frame
+at = 0xED3A4
+call = "Dw3TallerSwap"
+[[hook]]  # Swap call: end of a frame
+at = 0x1060A2
+call = "Dw3TallerSwap"
+[[hook]]  # SetScreenSpaceOffset call
+at = 0xD775C
+call = "Dw3TallerOffset"
+[[hook]]  # SetScreenSpaceOffset call
+at = 0xD7DBE
+call = "Dw3TallerOffset"
+
+[[hook]]  # the battle's pause check, player 1: a press waits 0.1 s, dropped by the soft reset combo (src/game/soft_reset.cpp)
+at = 0x7128E
+call = "Dw3PauseCheck1"
+[[hook]]  # the same, player 2
+at = 0x712A7
+call = "Dw3PauseCheck2"
+[[hook]]  # the battle merging its asked bits into its state: a pause request waits too (src/game/soft_reset.cpp)
+at = 0x71636
+call = "Dw3BattleMerge"
+[[hook]]  # the pause menu takes its menu's answer: closed by the soft reset, the answer is Quit (src/game/soft_reset.cpp)
+at = 0x704F0
+call = "Dw3PauseMenuChoice"
+
+[[hook]]  # Free Mode's start, after it stores game mode 7: more Free Mode battles' tables (src/game/free_battles.cpp)
+at = 0x85BBD
+call = "Dw3FreeBattlesEnter"
+[[hook]]  # the unit setup's choice by game mode: Free Mode runs Musou Mode's case for slots 43-45 ("proper unit")
+at = 0x34534
+call = "Dw3FreeBattlesUnits"
+[[hook]]  # a slot's unlocked check: the Musou-only battles' slots 43-45 are, for the stage list
+at = 0xBA320
+call = "Dw3FreeBattlesSlot"
+on_true = "ret"
+[[hook]]  # the slot force function's fall-through for slots 43-45: Allied Forces
+at = 0x865C4
+call = "Dw3FreeBattlesForce"
+on_true = "ret"
+
+[[hook]]  # Free Mode's intro scenes: an XL stage's second scene (src/game/xl_intro.cpp)
+at = 0x1FDEE
+call = "Dw3XlIntroSecond"
+on_true = 0x1FDF8
+[[hook]]  # the English narration clip of a paragraph: XL paragraphs past 204
+at = 0x17EDA
+call = "Dw3XlNarrationEnglish"
+[[hook]]  # unit setup for slot 43, Musou's case: the player into side 0's leader record only over the placeholder (src/game/xl_battles.cpp)
+at = 0x33EAA
+call = "Dw3XlPlaceLeader"
+on_true = 0x33EB8
+[[hook]]  # the same for slot 44
+at = 0x33ED8
+call = "Dw3XlPlaceLeader"
+on_true = 0x33EE6
+[[hook]]  # the same for slot 45
+at = 0x33F3C
+call = "Dw3XlPlaceLeader"
+on_true = 0x33F48
+[[hook]]  # Preparation screen conditions, all of them written, before they are joined: XL's for XL stages (src/game/xl_conditions.cpp)
+at = 0x29AE8
+call = "Dw3XlConditions"
+[[hook]]  # the loading splash read (eax): Ru Nan's Nanman side has its own year (src/game/xl_ru_nan.cpp)
+at = 0xD335D
+call = "Dw3XlSplash"
+[[hook]]  # the introduction's pages listed: Ru Nan's Nanman side switches picture at its third page (src/game/xl_ru_nan.cpp)
+at = 0x1FE9D
+call = "Dw3XlRuNanPages"
+[[hook]]  # the overview picture a scene shows (eax)
+at = 0x1FFF8
+call = "Dw3XlOverviewPicture"
+[[hook]]  # the overview picture read (eax): XL's night palace, past the bank, from the overlay
+at = 0x2000E
+call = "Dw3XlOverviewRead"
+[[hook]]  # the stage movie for the slot (eax): Ru Nan's Nanman side plays Meng Huo's
+at = 0x6E53E
+call = "Dw3XlStageMovie"
+[[hook]]  # the stage movie over
+at = 0x6E577
+call = "Dw3XlStageMovieDone"
+[[hook]]  # the movie's path (eax)
+at = 0x98C16
+call = "Dw3XlMoviePath"
+[[hook]]  # the movie's subtitles, first line (ebp) and count (eax)
+at = 0x99C2B
+call = "Dw3XlMovieSubtitles"
+[[hook]]  # XL's movies with Japanese subtitles: their English lines parsed as English (src/game/xl_ru_nan.cpp)
+at = 0x99B34
+call = "Dw3XlSubsParseLanguage"
+[[hook]]  # and copied as English
+at = 0x99BAA
+call = "Dw3XlSubsCopyLanguage"
+[[hook]]  # and drawn as English
+at = 0x98EC2
+call = "Dw3XlSubsDrawLanguage"
+on_true = 0x98EC8
+[[hook]]  # loading splash: maps 20-22 hide the date line (year) only in Musou Mode, as XL
+at = 0xD371A
+call = "Dw3XlSplashDate"
+on_true = 0xD3720
+[[hook]]  # the same, second copy of the loop
+at = 0xD3830
+call = "Dw3XlSplashDate"
+on_true = 0xD3836
+[[hook]]  # the same, third copy
+at = 0xD38E2
+call = "Dw3XlSplashDate"
+on_true = 0xD38E8
+[[hook]]  # the Japanese narration clip of a paragraph: XL paragraphs past 204
+at = 0x17EBE
+call = "Dw3XlNarrationJapanese"
+
+[[hook]]  # the battle loop's exit: the soft reset's in-battle tracking ends (src/game/soft_reset.cpp)
+at = 0x7167E
+call = "Dw3BattleLeave"
+
+[[hook]]  # main menu bank loader converting a picture: the selector's bar picture place (src/game/xl_mode.cpp)
+at = 0xD9ED9
+call = "Dw3MenuBankPicture"
+
+[[hook]]  # TIM2 picture conversion (entry): Xbox or PlayStation button pictures (src/game/button_icons.cpp)
+at = 0xD8B50
+call = "Dw3ConvertPicture"
+
+[[hook]]  # the HUD's TIM2 picture conversion (entry), the atlas at boot: button pictures (src/game/button_icons.cpp)
+at = 0xD8AA0
+call = "Dw3ConvertHudPicture"
+
+[[hook]]  # "Please Press START on the Player 2 Controller" up, each frame: a controller's button, not a key (button_icons.cpp)
+at = 0xD8010
+call = "Dw3IconsPadMessage"
+
+[[hook]]  # main menu frame (entry): its button pictures may be converted again (src/game/button_icons.cpp)
+at = 0x97140
+call = "Dw3IconsMainMenuFrame"
+
+[[hook]]  # Options screens' picture draw (entry): their button picture may be converted again (button_icons.cpp)
+at = 0x9BA40
+call = "Dw3IconsOptionsDraw"
+
+[[hook]]  # the Database's tabs drawn (entry), each of its frames: its note's button picture may be converted again
+at = 0x1AF20
+call = "Dw3IconsDatabaseDraw"
+
+[[hook]]  # main menu entered (0x97B50): back from Versus Mode, its XTREME / ORIGINAL again (src/game/xl_mode.cpp)
+at = 0x97B54
+call = "Dw3XlMainMenuEnter"
+[[hook]]  # main menu: XL's XTREME / ORIGINAL choice after Free Mode or Challenge is confirmed (src/game/xl_mode.cpp)
+at = 0x979E3
+call = "Dw3XtremeSelect"
+on_true = 0x97AEB
+[[hook]]  # main menu: Musou Mode's XTREME / ORIGINAL choice, after its NEW GAME / LOAD GAME bar as XL
+at = 0x97A15
+call = "Dw3XtremeSelectMusou"
+on_true = 0x97AEB
+
+[[hook]]  # cutscene letterbox draw: top bar off, subtitle band translucent (src/game/taller_view.cpp)
+at = 0x66B20
+call = "Dw3CutsceneBars"
+
+[[hook]]  # the engine's scratch stack push: other threads get their own (src/game/scratch_stack.cpp)
+at = 0x1098F0
+call = "Dw3ScratchPush"
+on_true = "ret"
+[[hook]]  # the scratch stack pop, the same
+at = 0x109920
+call = "Dw3ScratchPop"
+on_true = "ret"
+
+[[hook]]  # Opening Edit's projection each frame: the screen's aspect now (src/game/taller_view.cpp)
+at = 0x11CDCD
+call = "Dw3SceneProjection"
+[[hook]]  # the same where it applies the camera's own projection each frame (camera + 0x80)
+at = 0x11D014
+call = "Dw3SceneProjection"
+
+[[hook]]  # Opening Edit's scene camera aspect push: the screen's aspect, 4:3 or 16:9 (src/game/taller_view.cpp)
+at = 0x11CEDB
+call = "Dw3WideSceneAspect"
+
+[[hook]]  # battle camera aspect push: 4/3 wider for 16:9 widescreen (src/game/taller_view.cpp)
+at = 0xE2151
+call = "Dw3WideAspect"
+
+[[hook]]  # shader camera aspect push: 4/3 wider for 16:9 widescreen (src/game/taller_view.cpp)
+at = 0x81234
+call = "Dw3WideAspectShaders"
+
+# Skippable company logos (src/game/hooks.cpp)
+[[hook]]  # Koei logo: Play(0, skippable, 0)
+at = 0x85931
+call = "Dw3LogoSkippable"
+[[hook]]  # its result: go on to the next movie
+at = 0x85939
+call = "Dw3LogoNextMovie"
+[[hook]]  # Omega Force logo: Play(1, skippable, 0)
+at = 0x85953
+call = "Dw3LogoSkippable"
+[[hook]]  # its result
+at = 0x8595B
+call = "Dw3LogoNextMovie"
+
+[symbols]
+_CIacos                                              = 0x14F5C0
+_CIasin                                              = 0x1516C4
+accept                                               = 0
+bind                                                 = 0
+BinkDoFrame                                          = 0
+BinkGetSummary                                       = 0
+BinkNextFrame                                        = 0
+BinkWait                                             = 0
+CDevice_KickOff                                      = 0x15EE50
+CDirectSoundStream_AddRef                            = 0x16F7E4
+CDirectSoundStream_Discontinuity                     = 0x16F8E0
+CDirectSoundStream_Flush                             = 0x16F92D
+CDirectSoundStream_FlushEx                           = 0
+CDirectSoundStream_GetInfo                           = 0x16F879
+CDirectSoundStream_GetStatus                         = 0x16F97A
+CDirectSoundStream_Pause                             = 0x16FA42
+CDirectSoundStream_Process                           = 0x16F9CB
+CDirectSoundStream_Release                           = 0x16F82B
+CDirectSoundStream_SetFilter                         = 0
+CDirectSoundStream_SetFormat                         = 0
+CDirectSoundStream_SetFrequency                      = 0
+CDirectSoundStream_SetHeadroom                       = 0x16FC5A
+CDirectSoundStream_SetI3DL2Source                    = 0
+CDirectSoundStream_SetMaxDistance                    = 0
+CDirectSoundStream_SetMinDistance                    = 0
+CDirectSoundStream_SetMixBins                        = 0x16FCAC
+CDirectSoundStream_SetMixBinVolumes                  = 0
+CDirectSoundStream_SetPosition                       = 0
+CDirectSoundStream_SetVelocity                       = 0
+CDirectSoundStream_SetVolume                         = 0x16FC08
+closesocket                                          = 0
+connect                                              = 0
+crt_acos                                             = 0x14F5DD
+crt_asin                                             = 0x1516E1
+crt_atan                                             = 0
+crt_cos                                              = 0
+crt_log                                              = 0
+crt_log10                                            = 0
+crt_pow                                              = 0
+crt_sin                                              = 0
+crt_sqrt                                             = 0
+crt_tan                                              = 0
+D3D_BlockOnNonSurfaceResource                        = 0x15F3A0
+D3D_BlockOnResource                                  = 0x15F320
+D3D_BlockOnTime                                      = 0x15EFF0
+D3D_InitDefaultState                                 = 0x15F5B0
+D3D_InternalAddRef                                   = 0x15CB20
+D3D_InternalRelease                                  = 0x15CCB0
+D3D_KickOffAndWaitForIdle                            = 0x15F300
+D3D_MakeRequestedSpace                               = 0x15F130
+D3D_SetFence                                         = 0x15EF40
+D3DDevice_Begin                                      = 0x15AA10
+D3DDevice_BeginPush                                  = 0
+D3DDevice_BlockOnFence                               = 0
+D3DDevice_BlockUntilVerticalBlank                    = 0x158810
+D3DDevice_Clear                                      = 0x15C560
+D3DDevice_CopyRects                                  = 0x158AD0
+D3DDevice_CreatePixelShader                          = 0x15CD20
+D3DDevice_CreateVertexShader                         = 0x159CD0
+D3DDevice_DeletePixelShader                          = 0x15CD70
+D3DDevice_DeleteVertexShader                         = 0x15A1F0
+D3DDevice_DrawIndexedVertices                        = 0x15A700
+D3DDevice_DrawVertices                               = 0x15A660
+D3DDevice_DrawVerticesUP                             = 0x15A500
+D3DDevice_EnableOverlay                              = 0x15DF60
+D3DDevice_End                                        = 0x15AA50
+D3DDevice_EndPush                                    = 0
+D3DDevice_FlushVertexCache                           = 0
+D3DDevice_GetBackBuffer2                             = 0x1589D0
+D3DDevice_GetDepthStencilSurface2                    = 0x158DC0
+D3DDevice_GetRasterStatus                            = 0
+D3DDevice_GetRenderTarget2                           = 0x158DA0
+D3DDevice_GetTile                                    = 0
+D3DDevice_GetVertexShaderFunction                    = 0
+D3DDevice_InsertFence                                = 0
+D3DDevice_IsFencePending                             = 0
+D3DDevice_LightEnable                                = 0x159120
+D3DDevice_LoadVertexShader                           = 0x159FB0
+D3DDevice_LoadVertexShaderProgram                    = 0
+D3DDevice_MakeSpace                                  = 0x15F2B0
+D3DDevice_PersistDisplay                             = 0
+D3DDevice_Release                                    = 0x1587C0
+D3DDevice_Reset                                      = 0
+D3DDevice_RunPushBuffer                              = 0
+D3DDevice_SelectVertexShader                         = 0x15A010
+D3DDevice_SetFlickerFilter                           = 0x158840
+D3DDevice_SetGammaRamp                               = 0x1585B0
+D3DDevice_SetIndices                                 = 0x159420
+D3DDevice_SetLight                                   = 0x158F40
+D3DDevice_SetMaterial                                = 0x158770
+D3DDevice_SetPalette                                 = 0x159390
+D3DDevice_SetPixelShader                             = 0x15CD90
+D3DDevice_SetPixelShaderConstant                     = 0x15CF90
+D3DDevice_SetRenderState_BackFillMode                = 0x15B3F0
+D3DDevice_SetRenderState_CullMode                    = 0x15B080
+D3DDevice_SetRenderState_DoNotCullUncompressed       = 0x15C3A0
+D3DDevice_SetRenderState_Dxt1NoiseEnable             = 0x15B240
+D3DDevice_SetRenderState_EdgeAntiAlias               = 0x15AFB0
+D3DDevice_SetRenderState_FillMode                    = 0x15B3A0
+D3DDevice_SetRenderState_FogColor                    = 0x15B030
+D3DDevice_SetRenderState_FrontFace                   = 0x15B0F0
+D3DDevice_SetRenderState_LineWidth                   = 0x15B1D0
+D3DDevice_SetRenderState_LogicOp                     = 0x15B340
+D3DDevice_SetRenderState_MultiSampleAntiAlias        = 0x15C440
+D3DDevice_SetRenderState_MultiSampleMask             = 0x15C4C0
+D3DDevice_SetRenderState_MultiSampleMode             = 0x15C3C0
+D3DDevice_SetRenderState_MultiSampleRenderTargetMode = 0x15C400
+D3DDevice_SetRenderState_NormalizeNormals            = 0x15B130
+D3DDevice_SetRenderState_OcclusionCullEnable         = 0x15C280
+D3DDevice_SetRenderState_PSTextureModes              = 0x15AC80
+D3DDevice_SetRenderState_RopZCmpAlwaysRead           = 0x15C360
+D3DDevice_SetRenderState_RopZRead                    = 0x15C380
+D3DDevice_SetRenderState_SampleAlpha                 = 0x15C510
+D3DDevice_SetRenderState_ShadowFunc                  = 0x15AFF0
+D3DDevice_SetRenderState_Simple                      = 0x15ACB0
+D3DDevice_SetRenderState_StencilCullEnable           = 0x15C2F0
+D3DDevice_SetRenderState_StencilEnable               = 0x15C150
+D3DDevice_SetRenderState_StencilFail                 = 0x15C1E0
+D3DDevice_SetRenderState_TextureFactor               = 0x15B170
+D3DDevice_SetRenderState_TwoSidedLighting            = 0x15B450
+D3DDevice_SetRenderState_VertexBlend                 = 0x15B4C0
+D3DDevice_SetRenderState_YuvEnable                   = 0x15C250
+D3DDevice_SetRenderState_ZEnable                     = 0x15C0C0
+D3DDevice_SetRenderStateNotInline                    = 0x15ACE0
+D3DDevice_SetRenderTarget                            = 0x158590
+D3DDevice_SetRenderTargetFast                        = 0
+D3DDevice_SetScissors                                = 0x1595B0
+D3DDevice_SetScreenSpaceOffset                       = 0x159750
+D3DDevice_SetShaderConstantMode                      = 0x15A0B0
+D3DDevice_SetSoftDisplayFilter                       = 0x158890
+D3DDevice_SetStreamSource                            = 0x159F20
+D3DDevice_SetTexture                                 = 0x159210
+D3DDevice_SetTextureStageStateNotInline              = 0x15B710
+D3DDevice_SetTextureState_BorderColor                = 0x15B690
+D3DDevice_SetTextureState_BumpEnv                    = 0x15B620
+D3DDevice_SetTextureState_ColorKeyColor              = 0x15B6D0
+D3DDevice_SetTextureState_TexCoordIndex              = 0x15B510
+D3DDevice_SetTile                                    = 0
+D3DDevice_SetTransform                               = 0x158640
+D3DDevice_SetVertexShader                            = 0x15A310
+D3DDevice_SetVertexShaderConstant1                   = 0x159E10
+D3DDevice_SetVertexShaderConstant1Fast               = 0
+D3DDevice_SetVertexShaderConstant4                   = 0x159E70
+D3DDevice_SetVertexShaderConstantNotInlineFast       = 0
+D3DDevice_SetViewport                                = 0x158DE0
+D3DDevice_Swap                                       = 0x15DC20
+D3DDevice_SwitchTexture                              = 0
+D3DResource_BlockUntilNotBusy                        = 0x15CA30
+D3DResource_IsBusy                                   = 0x15CBF0
+Direct3D_CreateDevice                                = 0x15E090
+DirectSoundCreate                                    = 0x171453
+DirectSoundCreateBuffer                              = 0
+DirectSoundCreateStream                              = 0x17149A
+DirectSoundDoWork                                    = 0x16FEA1
+DirectSoundUseFullHRTF                               = 0x16F00A
+DirectSoundUseLightHRTF                              = 0
+getsockname                                          = 0
+getsockopt                                           = 0
+IDirectSound_AddRef                                  = 0x16EFC8
+IDirectSound_CommitDeferredSettings                  = 0x170670
+IDirectSound_CommitEffectData                        = 0
+IDirectSound_CreateSoundBuffer                       = 0x171299
+IDirectSound_CreateSoundStream                       = 0x1711BE
+IDirectSound_DownloadEffectsImage                    = 0x16FD1A
+IDirectSound_EnableHeadphones                        = 0x170654
+IDirectSound_GetEffectData                           = 0
+IDirectSound_GetOutputLevels                         = 0
+IDirectSound_GetSpeakerConfig                        = 0x16FCFE
+IDirectSound_Release                                 = 0x16EFDE
+IDirectSound_SetDistanceFactor                       = 0
+IDirectSound_SetDopplerFactor                        = 0
+IDirectSound_SetEffectData                           = 0
+IDirectSound_SetI3DL2Listener                        = 0x170F3F
+IDirectSound_SetMixBinHeadroom                       = 0
+IDirectSound_SetOrientation                          = 0x170E8B
+IDirectSound_SetPosition                             = 0x170ED5
+IDirectSound_SetRolloffFactor                        = 0
+IDirectSound_SetVelocity                             = 0x170F0A
+IDirectSound_SynchPlayback                           = 0
+IDirectSoundBuffer_GetCurrentPosition                = 0
+IDirectSoundBuffer_GetStatus                         = 0x16FE55
+IDirectSoundBuffer_Lock                              = 0
+IDirectSoundBuffer_Pause                             = 0
+IDirectSoundBuffer_Play                              = 0x16FDB1
+IDirectSoundBuffer_PlayEx                            = 0x16FDD5
+IDirectSoundBuffer_Release                           = 0x16EFF4
+IDirectSoundBuffer_SetAllParameters                  = 0
+IDirectSoundBuffer_SetBufferData                     = 0x170F5F
+IDirectSoundBuffer_SetCurrentPosition                = 0x16FE71
+IDirectSoundBuffer_SetEG                             = 0
+IDirectSoundBuffer_SetFilter                         = 0
+IDirectSoundBuffer_SetFormat                         = 0x170688
+IDirectSoundBuffer_SetFrequency                      = 0
+IDirectSoundBuffer_SetHeadroom                       = 0x16FD79
+IDirectSoundBuffer_SetI3DL2Source                    = 0
+IDirectSoundBuffer_SetLoopRegion                     = 0x16FE35
+IDirectSoundBuffer_SetMaxDistance                    = 0x1706A4
+IDirectSoundBuffer_SetMinDistance                    = 0x1706C8
+IDirectSoundBuffer_SetMixBins                        = 0x16FD95
+IDirectSoundBuffer_SetMixBinVolumes                  = 0
+IDirectSoundBuffer_SetOutputBuffer                   = 0
+IDirectSoundBuffer_SetPitch                          = 0x16FD5D
+IDirectSoundBuffer_SetPlayRegion                     = 0x17077A
+IDirectSoundBuffer_SetPosition                       = 0x1706EC
+IDirectSoundBuffer_SetRolloffCurve                   = 0
+IDirectSoundBuffer_SetRolloffFactor                  = 0x170756
+IDirectSoundBuffer_SetVelocity                       = 0x170721
+IDirectSoundBuffer_SetVolume                         = 0x16FD41
+IDirectSoundBuffer_Stop                              = 0x16FDF9
+IDirectSoundBuffer_StopEx                            = 0x16FE11
+IDirectSoundBuffer_Unlock                            = 0
+IDirectSoundStream_SetEG                             = 0
+ioctlsocket                                          = 0
+listen                                               = 0
+Lock2DSurface                                        = 0x160B80
+recv                                                 = 0
+recvfrom                                             = 0
+select                                               = 0
+send                                                 = 0
+sendto                                               = 0
+setsockopt                                           = 0
+shutdown                                             = 0
+socket                                               = 0
+WSACancelOverlappedIO                                = 0
+WSAGetLastError                                      = 0
+WSAGetOverlappedResult                               = 0
+WSARecv                                              = 0
+WSARecvFrom                                          = 0
+WSASend                                              = 0
+WSASendTo                                            = 0
+WSAStartup                                           = 0
+XAudioDownloadEffectsImage                           = 0
+XInitDevices                                         = 0x1C9B8C
+XInputClose                                          = 0x1CAE6C
+XInputGetCapabilities                                = 0x1CAE78
+XInputGetState                                       = 0x1CB055
+XInputOpen                                           = 0x1CAE16
+XInputSetState                                       = 0x1CB0C4
+XLaunchNewImageA                                     = 0x0EF44C
+XMountUtilityDrive                                   = 0x0EE504
+XNetCreateKey                                        = 0
+XNetDnsLookup                                        = 0
+XNetDnsRelease                                       = 0
+XNetGetEthernetLinkStatus                            = 0
+XNetGetTitleXnAddr                                   = 0
+XNetInAddrToXnAddr                                   = 0
+XNetRandom                                           = 0
+XNetRegisterKey                                      = 0
+XNetStartup                                          = 0
+XNetUnregisterKey                                    = 0
+XNetXnAddrToInAddr                                   = 0
+XOnlineCleanup                                       = 0
+XOnlineStartup                                       = 0
+
+[data]
+D3D_DeferredTextureState    = 0x167B68
+D3D_Device                  = 0x168010
+D3D_DirtyFlags              = 0x167B64
+D3D_FvfShader               = 0x167A30
+D3D_IndexData               = 0x167B60
+D3D_pDevice                 = 0x167B58
+D3D_RenderState             = 0x167D68
+D3D_SimpleRenderStateEncode = 0x1D14B8
+D3D_Streams                 = 0x167858
+DSound_StreamVtable         = 0x1D833C
+DSound_StreamVtable2        = 0x1D8330
+XPP_GamepadType             = 0x1C9954
+XPP_MemoryUnitType          = 0x1C98D8
+
+# argument locations in API order for functions a link time code generated library compiled with another
+# convention: a register (eax ebx ecx edx esi edi ebp) or "stack" for the next stack slot, which the callee pops
+[abi]
+
+[[hook]]  # victory pose: the battle loop polls the music player before it may start the pose (src/game/hooks.cpp)
+at = 0x71552
+call = "Dw3MusicPoll"
+
+[[hook]]  # victory pose: the music thread's disc read is done, still flagged as reading (0x8000)
+at = 0x832E6
+call = "Dw3MusicReadDone"
+
+[[hook]]  # widescreen: the terrain culling's view half width, 4/3 wider (src/game/taller_view.cpp)
+at = 0xCCF64
+call = "Dw3WideCulling"
+# XL's music in the music player (src/game/xl_music.cpp): entry 38, Cham-ba-ra, in XL mode
+[[hook]]  # the list's number label (edx) for ecx; keeps the option count (39 in XL mode)
+at = 0x9CB2A
+call = "Dw3XlMusicLabel"
+[[hook]]  # the unlock bit (ecx) of entry eax: play
+at = 0x9C84A
+call = "Dw3XlMusicUnlock"
+[[hook]]  # the unlock bit (ecx) of entry eax: heard
+at = 0x9C8A7
+call = "Dw3XlMusicUnlock"
+[[hook]]  # the unlock bit (ecx) of entry eax: list
+at = 0x9CB49
+call = "Dw3XlMusicUnlock"
+[[hook]]  # the unlock bit (ecx) of the entry under the cursor
+at = 0x9CC01
+call = "Dw3XlMusicUnlockCursor"
+[[hook]]  # the track to play (edx, cursor % 38)
+at = 0x9C88E
+call = "Dw3XlMusicPick"
+[[hook]]  # where the entry plays (ecx; eax = entry * 3): list
+at = 0x9CBA9
+call = "Dw3XlMusicWhere"
+[[hook]]  # where the entry plays (ecx; eax = entry * 3): now playing
+at = 0x9CD2E
+call = "Dw3XlMusicWhere"
+[[hook]]  # the playing entry's second title line (ecx; eax = entry * 12)
+at = 0x9CD5E
+call = "Dw3XlMusicLine2"
+[[hook]]  # the playing entry's title (edx; eax = entry * 12)
+at = 0x9CD8C
+call = "Dw3XlMusicTitle"
+[[hook]]  # the play function: the track's path (edx) and value (ecx) for esi (also the battle music choice)
+at = 0x173F1
+call = "Dw3XlMusicPath"
+[[hook]]  # the battle start's play call ([esp] = the stage's track): the battle music choice (src/game/battle_music.cpp)
+at = 0x71AA9
+call = "Dw3BattleMusicStart"
+[[hook]]  # the now-playing panel skips tracks past 37 (eax): not entry 38
+at = 0x9CCE7
+call = "Dw3XlMusicPanel"
+on_true = 0x9CCF0
+# room past fixed tables for XL stages (src/game/xl_extend.cpp)
+[[hook]]  # the voice clip's sector (eax): clips past the table from the overlay's voice_extra.bin
+at = 0x19C0E
+call = "Dw3XlClipSector"
+[[hook]]  # the voice clip's size (ecx)
+at = 0x19C3E
+call = "Dw3XlClipSize"
+[[hook]]  # an intro scene's paragraph count (ebx, scene in eax): scenes past 127
+at = 0x1FE44
+call = "Dw3XlSceneCount"
+[[hook]]  # an earlier scene's count (ebp, scene in eax) while summing a scene's first paragraph
+at = 0x1FE67
+call = "Dw3XlSceneSum"
+[[hook]]  # the main heap's size ([esp]) as it is made: 8 MB more for XL's larger event motion banks
+at = 0x8CC07
+call = "Dw3MainHeapSize"
+# XL sides past the Xbox's slots (src/game/xl_variant.cpp): the slot just set
+[[hook]]
+at = 0x8699C
+call = "Dw3XlVariantSlot"
+[[hook]]
+at = 0x869C6
+call = "Dw3XlVariantSlot"
+[[hook]]
+at = 0x869E6
+call = "Dw3XlVariantSlot"
+[[hook]]  # a raw sector read's file, by range while files are swapped (src/game/xl_variant.cpp)
+at = 0x325F3
+call = "Dw3XlSectorFile"
+on_true = 0x32637
+[[hook]]  # an intro page's narration (sector edi, size ebx): paragraphs from 213 from the overlay's narration_extra.bin
+at = 0x17EE9
+call = "Dw3XlNarrationExtra"
+# the battle's watched officers (src/game/xl_victory.cpp): no slot-4 extra entry in XL mode, commanders always listed
+[[hook]]
+at = 0x8C03D
+call = "Dw3XlVictoryExtra"
+on_true = 0x8C0B3
+[[hook]]
+at = 0x8C0FE
+call = "Dw3XlVictoryCommander"
+# interim saves made before src/game/xl_victory.cpp's fixes: missing enemy commanders put back on the watched list
+[[hook]]
+at = 0xBB153
+call = "Dw3XlVictoryRestored"
+[[hook]]
+at = 0x8C943
+call = "Dw3XlVictoryRelist"
+[[hook]]  # an encounter scene's officer title: XL's own on its stages (xl_victory.cpp, XL 0x1304A0)
+at = 0x603D0
+call = "Dw3XlOfficerTitle"
+on_true = "ret"
+# XL stages: a defeated officer's scene by XL's own per-slot cases (XL 0x222190 in XL mode), not the base map's
+[[hook]]
+at = 0x8C290
+call = "Dw3XlDefeatScene"
+on_true = "ret"
+# XL stages: the commander check covers a side's first 4 units, as XL's in XL mode (0x220EA8), not 3
+[[hook]]
+at = 0x8C9B5
+call = "Dw3XlCommandersOwn"
+[[hook]]
+at = 0x8C9F3
+call = "Dw3XlCommandersEnemy"
+# XL stages: a listed officer met: XL's own meeting scenes (XL 0x2217F0), not the base slot's
+[[hook]]
+at = 0x8C480
+call = "Dw3XlMeeting"
+on_true = "ret"
+# XL stages: the meeting pass checks Meng Huo's / Zhang Jiao's listed unit itself, as XL mode (no decoy scan)
+[[hook]]
+at = 0x8C8B8
+call = "Dw3XlMeetingDecoys"
+# XL 65 (Guan Du, Yuan Shao's side): action 9 on Cao Cao hides him in a depot, as XL 0x175E68 (src/game/xl_victory.cpp)
+[[hook]]
+at = 0xC6450
+call = "Dw3XlCaoCaoHides"
+on_true = "ret"
+# XL 86 (Nanman Campaign): the Peasants' escort log, and the optional fix (state 3, any free slot, no random tie-break)
+# (src/game/xl_escort.cpp)
+[[hook]]
+at = 0x74150
+call = "Dw3XlEscort"
+[[hook]]
+at = 0x6FB62
+call = "Dw3XlEscortPlan"
+[[hook]]
+at = 0x6F54C
+call = "Dw3XlEscortTie"
+[[hook]]
+at = 0x6FB71
+call = "Dw3XlEscortPlanned"
+[[hook]]
+at = 0x72C51
+call = "Dw3XlEscortSlot"
+# XL 95 (Mountain Bandit Campaign, Zhang Jiao): lost when all five Peasant leaders are down, as in the PS2 game
+# (src/game/xl_bandit_peasants.cpp)
+[[hook]]
+at = 0xC5440
+call = "Dw3XlBanditPeasantHold"
+on_true = "ret"
+[[hook]]
+at = 0xC6E60
+call = "Dw3XlBanditPeasantCheck"
+# XL 95: its defeat scene turns the actor made from the player's unit into a Peasant, who holds nothing
+# (src/game/xl_bandit_peasants.cpp; the actors noted in src/game/xl_weapon_meshes.cpp's 0x46010 hook)
+[[hook]]
+at = 0xC5EE0
+call = "Dw3XlBanditEndScene"
+# XL stages: the unit setup's per-slot fixes are XL's (XL 0x2204A0: Guan Du's Dong Zhuo), not the base slot's (0x33010)
+[[hook]]
+at = 0x34528
+call = "Dw3XlUnitFixes"
+on_true = 0x3452D
+# XL stages on He Fei Castle: the map setup's slot-39 flag by XL's rule (XL 0x22EEE8: 39 and 91)
+[[hook]]
+at = 0x83594
+call = "Dw3XlHeFeiCastle"
+# XL's forces 21-24 (src/game/xl_forces.cpp): their text names where 0x237D68 is read, their end-of-battle banner
+[[hook]]
+at = 0x23044
+call = "Dw3XlForceName23044"
+[[hook]]
+at = 0x2ABE2
+call = "Dw3XlForceName2ABE2"
+[[hook]]
+at = 0x2AD0D
+call = "Dw3XlForceName2AD0D"
+[[hook]]
+at = 0x2AE5B
+call = "Dw3XlForceName2AE5B"
+[[hook]]
+at = 0xB26A4
+call = "Dw3XlForceNameB26A4"
+[[hook]]
+at = 0xB26F3
+call = "Dw3XlForceNameB26F3"
+[[hook]]
+at = 0x57422
+call = "Dw3XlForceBanner"
+[[hook]]
+at = 0x5749F
+call = "Dw3XlForceBannerRead"
+# a watched entry retired (log)
+[[hook]]
+at = 0x8CA2A
+call = "Dw3XlVictoryRetired"
+# XL voices: the next line's read waits for the line playing (src/game/xl_voice.cpp)
+[[hook]]
+at = 0x19BE1
+call = "Dw3XlVoiceWait"
+on_true = 0x19BD0
+[[hook]]
+at = 0x188ED
+call = "Dw3XlVoicePlay"
+[[hook]]
+at = 0x17784
+call = "Dw3XlVoicePlay"
+[[hook]]
+at = 0x191CE
+call = "Dw3XlVoicePlay"
+[[hook]]
+at = 0x177A4
+call = "Dw3XlVoiceStop"
+[[hook]]
+at = 0x18C1E
+call = "Dw3XlVoiceStop"
+[[hook]]
+at = 0x18C94
+call = "Dw3XlVoiceStop"
+[[hook]]
+at = 0x18CE4
+call = "Dw3XlVoiceStop"
+[[hook]]
+at = 0x19189
+call = "Dw3XlVoiceStop"
+[[hook]]
+at = 0x19255
+call = "Dw3XlVoiceStop"
+[[hook]]
+at = 0x1938E
+call = "Dw3XlVoiceStop"
+# the save block and the moved owned items (src/game/xl_items.cpp, tools/xl/items_xbe.py)
+[[hook]]
+at = 0xBAADF
+call = "Dw3XlItemsToBlockFresh"
+[[hook]]
+at = 0xBB8F2
+call = "Dw3XlItemsToBlock"
+[[hook]]
+at = 0xBB915
+call = "Dw3XlItemsToBlock"
+[[hook]]
+at = 0xBB95E
+call = "Dw3XlItemsToBlock"
+[[hook]]
+at = 0xBB97D
+call = "Dw3XlItemsToBlock"
+[[hook]]
+at = 0xBB9A8
+call = "Dw3XlItemsToBlock"
+[[hook]]
+at = 0xBDC7C
+call = "Dw3XlItemsToBlockFresh"
+[[hook]]
+at = 0xBBA97
+call = "Dw3XlItemsFromBlock"
+[[hook]]
+at = 0xBBAC5
+call = "Dw3XlItemsFromBlock"
+[[hook]]
+at = 0xBBAEA
+call = "Dw3XlItemsFromBlock"
+[[hook]]
+at = 0xBDC4B
+call = "Dw3XlItemsFromBlock"
+[[hook]]  # the Conditions page's stock lines: skipped for a stage with an XL rule (src/game/xl_conditions.cpp)
+at = 0x2975D
+call = "Dw3XlConditionsSkip"
+on_true = 0x29AE8
+# XL's items (src/game/xl_items.cpp): a new game, rare drops (spawn, pickup kind, the item)
+[[hook]]
+at = 0xBAA50
+call = "Dw3XlItemsNewGame"
+[[hook]]
+at = 0x79CF7
+call = "Dw3XlItemSpawn"
+on_true = 0x79D71
+[[hook]]  # an item's pickup (0x797F0): XL's rare codes logged with the caller and distances (src/game/xl_rare_pickup_log.cpp)
+at = 0x797F0
+call = "Dw3XlRarePickupLog"
+[[hook]]  # a voice clip played (0x17E20): logged in XTREME with its action (src/game/xl_rare_pickup_log.cpp)
+at = 0x17E20
+call = "Dw3XlVoiceLog"
+[[hook]]
+at = 0x79803
+call = "Dw3XlItemPickupKind"
+on_true = 0x79816
+[[hook]]
+at = 0x797D7
+call = "Dw3XlItemPickup"
+# item pictures: 42 textures, XL's from .xlitem (src/game/xl_items.cpp)
+[[hook]]
+at = 0x89B27
+call = "Dw3XlPictureAllocLoop"
+on_true = 0x89AE6
+[[hook]]
+at = 0x89CBB
+call = "Dw3XlPictureAllocLoop"
+on_true = 0x89C70
+[[hook]]
+at = 0x89B47
+call = "Dw3XlPictureSource"
+# a picture read for an item (clamped to the 42)
+[[hook]]
+at = 0x898F2
+call = "Dw3XlItemPictureEbx"
+[[hook]]
+at = 0x8992C
+call = "Dw3XlItemPictureEbx"
+[[hook]]
+at = 0x89966
+call = "Dw3XlItemPictureEbx"
+[[hook]]
+at = 0x899A0
+call = "Dw3XlItemPictureEbx"
+[[hook]]
+at = 0x899E0
+call = "Dw3XlItemPictureEbx"
+[[hook]]
+at = 0x89A9C
+call = "Dw3XlItemPictureEdi"
+# the Item page's 40-item grid (src/game/xl_items.cpp)
+[[hook]]
+at = 0x26A0E
+call = "Dw3XlItemGridFill"
+[[hook]]
+at = 0x26B11
+call = "Dw3XlItemGridEnter"
+[[hook]]
+at = 0x26D5E
+call = "Dw3XlItemGridUp"
+on_true = 0x26E03
+[[hook]]
+at = 0x26D90
+call = "Dw3XlItemGridDown"
+on_true = 0x26E03
+[[hook]]
+at = 0x267E2
+call = "Dw3XlItemNoneEsi"
+on_true = 0x26822
+[[hook]]
+at = 0x26843
+call = "Dw3XlItemNoneEsi"
+on_true = 0x2687F
+[[hook]]
+at = 0x268A7
+call = "Dw3XlItemNoneEbx"
+on_true = 0x2699C
+[[hook]]
+at = 0x26B81
+call = "Dw3XlItemNoneEax"
+on_true = 0x26B9E
+# the Personal page's equipped item names moved (src/game/xl_items.cpp)
+[[hook]]
+at = 0x2C3E4
+call = "Dw3XlPersonalNames"
+# the Database's item viewer, 40 items (src/game/xl_items.cpp)
+[[hook]]
+at = 0x7CA7E
+call = "Dw3XlItemViewerFill"
+[[hook]]
+at = 0x1DEA4
+call = "Dw3XlItemViewerUp"
+on_true = 0x1DF49
+[[hook]]
+at = 0x1DED6
+call = "Dw3XlItemViewerDown"
+on_true = 0x1DF49
+[[hook]]
+at = 0x1DE3F
+call = "Dw3XlItemNoneEax"
+on_true = 0x1DE5E
+[[hook]]
+at = 0x1DF60
+call = "Dw3XlItemNoneEax"
+on_true = 0x1DF7F
+# the results' All Items view (0x7B0C0, the item viewer's grid): scrolling, new items by item, "no item" tests
+[[hook]]
+at = 0x7B1F3
+call = "Dw3XlItemViewerUp"
+on_true = 0x7B200
+[[hook]]
+at = 0x7B260
+call = "Dw3XlItemViewerDown"
+on_true = 0x7B2B4
+[[hook]]
+at = 0x7B0E8
+call = "Dw3XlItemResultsNew"
+[[hook]]
+at = 0x7B132
+call = "Dw3XlItemNoneEax"
+on_true = 0x7B15D
+[[hook]]
+at = 0x7B217
+call = "Dw3XlItemNoneEax"
+on_true = 0x7B220
+[[hook]]
+at = 0x7B2CF
+call = "Dw3XlItemNoneEax"
+on_true = 0x7B220
+[[hook]]
+at = 0x7A4A7
+call = "Dw3XlItemNoneEax"
+on_true = 0x7A4D2
+# the battle's equipped items: XL's too (src/game/xl_items.cpp)
+[[hook]]  # the battle's equipped items: a fresh XL item list for the unit (src/game/xl_items.cpp)
+at = 0x13126
+call = "Dw3XlEquipClear"
+[[hook]]  # XL's Master's Cloak: the air recovery without jump
+at = 0x69F7A
+call = "Dw3XlCloakEvade"
+on_true = 0x69F83
+[[hook]]  # XL's Mountain Pouch: more from food
+at = 0x79580
+call = "Dw3XlPouch"
+[[hook]]  # XL's Bronze Flask: charge attacks stronger
+at = 0x1542F
+call = "Dw3XlFlask"
+[[hook]]  # XL's Divine Helm: no dizziness
+at = 0x155D4
+call = "Dw3XlHelm"
+[[hook]]  # the random stat box: XL's stat items too
+at = 0xC7BB0
+call = "Dw3XlStatBox"
+[[hook]]  # XL's performance bonus to a stat box's rank
+at = 0x797C6
+call = "Dw3XlStatBoxBonus"
+[[hook]]  # the Personal page's equipped items to browse: XL's too
+at = 0x23F20
+call = "Dw3XlPersonalPages"
+on_true = 0x23FAF
+[[hook]]  # XL's Lightning Bow: lightning arrows
+at = 0x31628
+call = "Dw3XlBowArrow"
+on_true = 0x3164B
+[[hook]]  # and their hit
+at = 0x31C14
+call = "Dw3XlBowHit"
+[[hook]]  # XL's Seal of Darkness: Imperial Seal twice as long
+at = 0x7969C
+call = "Dw3XlSeal"
+[[hook]]  # XL's Divine Gauntlet: guarded hits under attack up still hurt
+at = 0x152EC
+call = "Dw3XlGauntlet"
+[[hook]]
+at = 0x1533F
+call = "Dw3XlGauntlet"
+[[hook]]  # XL's Legendary Scroll: Musou guard recoil
+at = 0x152F1
+call = "Dw3XlScrollGuard"
+on_true = 0x1530D
+[[hook]]  # and its faster Musou drain
+at = 0x6A41B
+call = "Dw3XlScrollDrain"
+[[hook]]  # XL's Musou Armor: no reaction to arrows
+at = 0x15747
+call = "Dw3XlArmorArrows"
+on_true = 0x15763
+[[hook]]  # XL's Imperial Harness: trample with any horse
+at = 0x7917E
+call = "Dw3XlImperialHarness"
+on_true = 0x7918B
+[[hook]]  # XL's Beast Harness: the last horse's marker on the minimap
+at = 0x9040E
+call = "Dw3XlBeastFill"
+[[hook]]  # and drawn under the player arrows
+at = 0x908C7
+call = "Dw3XlBeastDraw"
+[[hook]]  # ... on the big map
+at = 0x90922
+call = "Dw3XlBeastBigMap"
+[[hook]]  # XL's Marching Drum: enemy morale falls faster
+at = 0x124F0
+call = "Dw3XlDrum"
+[[hook]]  # XL's Marching Drum: enemy morale falls faster
+at = 0x1250A
+call = "Dw3XlDrum"
+[[hook]]  # XL's Marching Drum: enemy morale falls faster
+at = 0xDA768
+call = "Dw3XlDrum"
+[[hook]]  # XL's Marching Drum: enemy morale falls faster
+at = 0xDA77E
+call = "Dw3XlDrum"
+[[hook]]
+at = 0x13177
+call = "Dw3XlItemNoneAl"
+on_true = 0x13193
+# XL's Scroll of Accuracy (src/game/xl_items.cpp)
+[[hook]]
+at = 0x6B730
+call = "Dw3XlScrollKnocked"
+[[hook]]
+at = 0x6B7B1
+call = "Dw3XlScrollTrigger"
+[[hook]]
+at = 0x14C99
+call = "Dw3XlScrollDamage"
+[[hook]]
+at = 0x8A9DF
+call = "Dw3XlScrollGlow"
+on_true = 0x8A9F3
+[[hook]]
+at = 0x793F0
+call = "Dw3XlScrollTick"
+[[hook]]
+at = 0x793D0
+call = "Dw3XlScrollReset"
+[[hook]]
+at = 0xB17A1
+call = "Dw3XlScrollMeter"
+# XL's combo grade (src/game/xl_combo.cpp)
+[[hook]]
+at = 0x1541B
+call = "Dw3XlComboHit"
+[[hook]]
+at = 0x433C0
+call = "Dw3XlComboHud"
+[[hook]]
+at = 0x86A4A
+call = "Dw3XlComboPoints"
+# Musou Armor's "?" tinted by the combo points (src/game/xl_items.cpp)
+[[hook]]
+at = 0x25F7A
+call = "Dw3XlArmorTintPage"
+[[hook]]  # XL's 8 x 5 Item page grid (F1; src/game/xl_items.cpp)
+at = 0x267D0
+call = "Dw3XlItemGridDetail"
+on_true = "ret"
+[[hook]]  # XL's 8 x 5 Item page grid (F1; src/game/xl_items.cpp)
+at = 0x26DB9
+call = "Dw3XlItemGridLeft"
+on_true = 0x26E03
+[[hook]]  # XL's 8 x 5 Item page grid (F1; src/game/xl_items.cpp)
+at = 0x26DEC
+call = "Dw3XlItemGridRight"
+on_true = 0x26E03
+[[hook]]  # XL's 8 x 5 Item page grid (F1; src/game/xl_items.cpp)
+at = 0x26892
+call = "Dw3XlItemGridEquip"
+on_true = 0x26899
+[[hook]]  # XL's 8 x 5 Item page grid (F1; src/game/xl_items.cpp)
+at = 0x263EA
+call = "Dw3XlItemGridFlyFrom"
+[[hook]]  # XL's 8 x 5 Item page grid (F1; src/game/xl_items.cpp)
+at = 0x264D3
+call = "Dw3XlItemGridFlyItem"
+on_true = 0x264DA
+[[hook]]  # XL's 8 x 5 Item page grid (F1; src/game/xl_items.cpp)
+at = 0x25E61
+call = "Dw3XlItemGridDraw"
+on_true = 0x26072
+[[hook]]
+at = 0x7C8C1
+call = "Dw3XlArmorTintViewer"
+[[hook]]
+at = 0x86A02
+call = "Dw3XlComboResults"
+# the after-battle score screen's COMBO row, XL's layout (src/game/xl_combo.cpp)
+[[hook]]
+at = 0xB5AE0
+call = "Dw3XlScoreStart"
+[[hook]]
+at = 0xB5840
+call = "Dw3XlScoreCount"
+[[hook]]
+at = 0xB5AA9
+call = "Dw3XlScoreCountCombo"
+on_true = 0xB5A60
+[[hook]]
+at = 0xB5A82
+call = "Dw3XlScoreSum"
+[[hook]]
+at = 0xB546A
+call = "Dw3XlScoreName"
+[[hook]]
+at = 0xB57EF
+call = "Dw3XlScoreDraw"
+[[hook]]
+at = 0xB55CD
+call = "Dw3XlScoreTime"
+# XL's Challenge list (src/game/xl_challenge.cpp)
+[[hook]]
+at = 0x35087
+call = "Dw3XlChallengePicture"
+[[hook]]
+at = 0x34C10
+call = "Dw3XlChallengeBuild"
+on_true = 0x34E64
+[[hook]]
+at = 0x34810
+call = "Dw3XlChallengeRows"
+on_true = 0x34C0A
+[[hook]]
+at = 0x34ED9
+call = "Dw3XlChallengeSlide"
+on_true = 0x34EE1
+[[hook]]
+at = 0x34F34
+call = "Dw3XlChallengePreview"
+[[hook]]
+at = 0x3535E
+call = "Dw3XlChallengeUpWrap"
+[[hook]]
+at = 0x35394
+call = "Dw3XlChallengeDown"
+on_true = 0x3539E
+[[hook]]
+at = 0x353C6
+call = "Dw3XlChallengeConfirm"
+on_true = 0x353B0
+[[hook]]
+at = 0x351A4
+call = "Dw3XlChallengeNone"
+[[hook]]  # the menu's result: in Xtreme, the challenge's stage (src/game/xl_challenge.cpp)
+at = 0x35442
+call = "Dw3XlChallengeResult"
+on_true = 0x3547A
+# the Xbox's slot-54 / 55 challenge code, skipped while an Xtreme challenge runs on them (src/game/xl_challenge.cpp)
+[[hook]]  # officer fill-in, slot 55's count
+at = 0x3449D
+call = "Dw3XlChallengeNoFill"
+on_true = 0x344F4
+[[hook]]  # officer fill-in, slot 54's count
+at = 0x344A4
+call = "Dw3XlChallengeNoFill"
+on_true = 0x344F4
+[[hook]]  # Endurance's officer backup
+at = 0xC5ED5
+call = "Dw3XlChallengeNoBackup"
+on_true = 0xC5EDA
+[[hook]]  # Endurance's waves
+at = 0xC76EE
+call = "Dw3XlChallengeNoWaves"
+on_true = 0xC76F3
+[[hook]]  # Endurance's record
+at = 0xBAB2A
+call = "Dw3XlChallengeNoRecord"
+on_true = 0xBAB40
+[[hook]]  # Time Attack's record
+at = 0xBAB42
+call = "Dw3XlChallengeNoRecord"
+on_true = 0xBAB5C
+[[hook]]  # the player's own stats in Xtreme challenges
+at = 0x86AC4
+call = "Dw3XlChallengeOwnStats"
+on_true = 0x86ACA
+[[hook]]  # and own rank
+at = 0x86B62
+call = "Dw3XlChallengeOwnStats"
+on_true = 0x86B68
+[[hook]]  # and in the character select
+at = 0x373FF
+call = "Dw3XlChallengeSelectStats"
+on_true = 0x37404
+# XL's dummies in Balancing Act and Combo Mania (src/game/xl_challenge.cpp)
+[[hook]]  # life changed
+at = 0x69820
+call = "Dw3XlChallengeLife"
+on_true = 0x69883
+[[hook]]  # life changed (tenths)
+at = 0x69890
+call = "Dw3XlChallengeLife"
+on_true = 0x6990F
+[[hook]]  # AI: think, never press buttons
+at = 0xDF411
+call = "Dw3XlChallengeAiThink"
+on_true = 0xDF419
+[[hook]]  # AI: never engage
+at = 0xDF4D6
+call = "Dw3XlChallengeAiEngage"
+on_true = 0xDF4DB
+[[hook]]  # AI: no group call
+at = 0xDF50B
+call = "Dw3XlChallengeAiGroup"
+on_true = 0xDF523
+# Combo Mania's score on the HUD and in the results (src/game/xl_combo.cpp)
+[[hook]]  # the K.O. counter's value
+at = 0x80339
+call = "Dw3XlManiaCounter"
+[[hook]]  # its pop-up
+at = 0x80364
+call = "Dw3XlManiaPopup"
+on_true = 0x8039A
+[[hook]]  # its setup
+at = 0x80282
+call = "Dw3XlManiaCounterStart"
+[[hook]]  # the results' type
+at = 0xB469B
+call = "Dw3XlResultsType"
+[[hook]]  # the results' K.O.s
+at = 0xB475B
+call = "Dw3XlResultsKos"
+# Xtreme challenges' pause record, Balancing Act's squads, Speed Demon's split (src/game/xl_challenge.cpp)
+[[hook]]  # the pause screen's record and value
+at = 0xAE727
+call = "Dw3XlChallengePause"
+on_true = 0xAE771
+[[hook]]  # its labels
+at = 0xAE82B
+call = "Dw3XlChallengePauseLabels"
+on_true = 0xAE836
+[[hook]]  # score labels for Combo Mania (slot 0x37)
+at = 0xAE836
+call = "Dw3XlChallengePauseScore"
+on_true = 0xAE87C
+[[hook]]  # squads always active in Balancing Act
+at = 0x112E6
+call = "Dw3XlChallengeAllActive"
+on_true = 0x113D6
+[[hook]]  # the timer's place
+at = 0x58E39
+call = "Dw3XlSplitPlace"
+[[hook]]  # the split line
+at = 0x58F3B
+call = "Dw3XlSplitDraw"
+[[hook]]  # the timer's state: red for the last minute
+at = 0x58D42
+call = "Dw3XlTimerState"
+on_true = 0x58D9A
+[[hook]]  # counting down in Balancing Act and Combo Mania
+at = 0x58D9A
+call = "Dw3XlTimerDown"
+on_true = 0x58D70
+[[hook]]  # Combo Mania's end music: Endurance's
+at = 0x70734
+call = "Dw3XlChallengeJingle"
+on_true = 0x70742
+[[hook]]  # Speed Demon's: Time Attack's
+at = 0x70739
+call = "Dw3XlChallengeJingleSpeed"
+on_true = 0x70747
+[[hook]]  # Combo Mania's end: no pose on time up
+at = 0x70F3F
+call = "Dw3XlChallengeEndSkip"
+on_true = 0x70F48
+[[hook]]  # Speed Demon's pose: Time Attack's
+at = 0x710A5
+call = "Dw3XlChallengePose"
+on_true = 0x710AE
+[[hook]]  # the end banner list: XL's
+at = 0x573C7
+call = "Dw3XlBannerList"
+on_true = 0x5745F
+[[hook]]  # its end id
+at = 0x57484
+call = "Dw3XlBannerEnd"
+on_true = 0x57489
+[[hook]]  # Combo Mania's banner: the first
+at = 0x56BC1
+call = "Dw3XlBannerFirst"
+on_true = 0x56BCF
+[[hook]]  # Speed Demon's: by outcome
+at = 0x56BC6
+call = "Dw3XlBannerOutcome"
+on_true = 0x56BD3
+[[hook]]  # the loading title: XL's challenge names
+at = 0x8445A
+call = "Dw3XlLoadingTitle"
+on_true = 0x84489
+[[hook]]  # the results after every Xtreme challenge
+at = 0x6E7FB
+call = "Dw3XlChallengeResults"
+on_true = 0x6E814
+# XL's bodyguards in battle and their growth, with XL content on (src/game/xl_bg_battle.cpp; the group size at 0x41813
+# is Dw3XlChallengeGuards'). XL off: every hook returns at once.
+[[hook]]  # the character confirm's bodyguard load: XL's chosen unit
+at = 0x86C15
+call = "Dw3XlBgLoad"
+[[hook]]  # the battle's model preload: XL's model by body and rank
+at = 0x40A0B
+call = "Dw3XlBgPreload"
+on_true = 0x40A9C
+[[hook]]  # a player's bodyguard spawns: the normal path, not the Warrior one
+at = 0x132A3
+call = "Dw3XlBgGuardPath"
+on_true = 0x13452
+[[hook]]  # its stats, model, colour, moveset, AI
+at = 0x135F4
+call = "Dw3XlBgStats"
+[[hook]]  # its weapon model, Healing Scroll, orders
+at = 0x135F9
+call = "Dw3XlBgOrders"
+[[hook]]  # its BG weapon and BG item
+at = 0x13620
+call = "Dw3XlBgEquip"
+[[hook]]  # orders: the AI table reads take XL's rows 20-35
+at = 0xDAD77
+call = "Dw3XlBgAiDAD77"
+on_true = 0xDAD7F
+[[hook]]
+at = 0xDC48C
+call = "Dw3XlBgAiDC48C"
+on_true = 0xDC494
+[[hook]]
+at = 0xDC4C6
+call = "Dw3XlBgAiDC4C6"
+on_true = 0xDC4CE
+[[hook]]
+at = 0xDC557
+call = "Dw3XlBgAiDC557"
+on_true = 0xDC55F
+[[hook]]
+at = 0xDC585
+call = "Dw3XlBgAiDC585"
+on_true = 0xDC58D
+[[hook]]
+at = 0xDC8E6
+call = "Dw3XlBgAiDC8E6"
+on_true = 0xDC8EF
+[[hook]]
+at = 0xDCAEE
+call = "Dw3XlBgAiDCAEE"
+on_true = 0xDCAF6
+[[hook]]
+at = 0xDCBC4
+call = "Dw3XlBgAiDCBC4"
+on_true = 0xDCBCC
+[[hook]]
+at = 0xDCBDD
+call = "Dw3XlBgAiDCBDD"
+on_true = 0xDCBE4
+[[hook]]
+at = 0xDCBE4
+call = "Dw3XlBgAiDCBE4"
+on_true = 0xDCBEB
+[[hook]]
+at = 0xDCC1A
+call = "Dw3XlBgAiDCC1A"
+on_true = 0xDCC21
+[[hook]]
+at = 0xDCC21
+call = "Dw3XlBgAiDCC21"
+on_true = 0xDCC28
+[[hook]]
+at = 0xDCC5B
+call = "Dw3XlBgAiDCC5B"
+on_true = 0xDCC62
+[[hook]]
+at = 0xDCC62
+call = "Dw3XlBgAiDCC62"
+on_true = 0xDCC69
+[[hook]]
+at = 0xDCC95
+call = "Dw3XlBgAiDCC95"
+on_true = 0xDCC9D
+[[hook]]
+at = 0xDCE22
+call = "Dw3XlBgAiDCE22"
+on_true = 0xDCE2B
+[[hook]]
+at = 0xDCF17
+call = "Dw3XlBgAiDCF17"
+on_true = 0xDCF20
+[[hook]]
+at = 0xDD096
+call = "Dw3XlBgAiDD096"
+on_true = 0xDD09D
+[[hook]]
+at = 0xDD0E6
+call = "Dw3XlBgAiDD0E6"
+on_true = 0xDD0ED
+[[hook]]
+at = 0xDD120
+call = "Dw3XlBgAiDD120"
+on_true = 0xDD127
+[[hook]]
+at = 0xDD355
+call = "Dw3XlBgAiDD355"
+on_true = 0xDD35D
+[[hook]]
+at = 0xDD36C
+call = "Dw3XlBgAiDD36C"
+on_true = 0xDD373
+[[hook]]
+at = 0xDD373
+call = "Dw3XlBgAiDD373"
+on_true = 0xDD37A
+[[hook]]
+at = 0xDD3A6
+call = "Dw3XlBgAiDD3A6"
+on_true = 0xDD3AE
+[[hook]]
+at = 0xDD43D
+call = "Dw3XlBgAiDD43D"
+on_true = 0xDD445
+[[hook]]
+at = 0xDD516
+call = "Dw3XlBgAiDD516"
+on_true = 0xDD51D
+[[hook]]
+at = 0xDD534
+call = "Dw3XlBgAiDD534"
+on_true = 0xDD53B
+[[hook]]
+at = 0xDD571
+call = "Dw3XlBgAiDD571"
+on_true = 0xDD578
+[[hook]]
+at = 0xDD764
+call = "Dw3XlBgAiDD764"
+on_true = 0xDD76D
+[[hook]]
+at = 0xDDBFB
+call = "Dw3XlBgAiDDBFB"
+on_true = 0xDDC04
+[[hook]]
+at = 0xDDCBC
+call = "Dw3XlBgAiDDCBC"
+on_true = 0xDDCC4
+[[hook]]
+at = 0xDDD37
+call = "Dw3XlBgAiDDD37"
+on_true = 0xDDD40
+[[hook]]  # orders: an order's AI level decoded to the class level as XL
+at = 0xDB0E5
+call = "Dw3XlBgAiLevelEdx"
+after = true
+[[hook]]
+at = 0xDB17B
+call = "Dw3XlBgAiLevelEcx"
+after = true
+[[hook]]
+at = 0xDADEE
+call = "Dw3XlBgAiLevelEax"
+after = true
+[[hook]]
+at = 0xDAEB6
+call = "Dw3XlBgAiLevelDl"
+after = true
+[[hook]]  # the results: XL's experience and level-up
+at = 0xB4758
+call = "Dw3XlBgExp"
+[[hook]]  # the growth after a battle: not the Xbox's abilities
+at = 0x86367
+call = "Dw3XlBgGrowth"
+on_true = 0x8645B
+
+# XL's soldier uniforms (src/game/xl_soldier_tex.cpp): XL's textures for the bodyguard bodies, the Lady Guard's sheet
+# by xl_bg_lady_xl
+[[hook]]  # a battle starting (`call 0x409B0`, before the models and textures load at 0x45F70): XL's soldier textures, their uniform counts and the Lady Guards' stage rows as XL mode and the setting say
+at = 0x71965
+call = "Dw3XlSoldierTexBattle"
+
+# XL's Bodyguards page and Custom growth screen (src/game/xl_bg_page.cpp)
+[[hook]]  # the Bodyguards page (0x21EA0, player [ebp + 8]) after its frame setup: with XL content on, XL's page runs here and returns the page's code in eax (src/game/xl_bg_page.cpp)
+at = 0x21EA6
+call = "Dw3XlBgPage"
+on_true = 0x22394  # its epilogue: mov esp, ebp; pop ebp; ret (ebx/esi/edi not pushed yet at 0x21EA6)
+[[hook]]  # the Bodyguards page's draw (0x20260, from the menu frame) after its frame setup: XL's layout instead of the Xbox page's
+at = 0x20266
+call = "Dw3XlBgPageDraw"
+on_true = 0x2113E  # its epilogue: mov esp, ebp; pop ebp; ret
+[[hook]]  # the results' growth page (state 7) confirmed with its count-up done, before it slides out (player [esp + 0x10]): XL's Custom growth screen for a Custom unit with points to give
+at = 0xB3F61
+call = "Dw3XlBgCustom"
+[[hook]]  # the results' frame (0xB3C90) with its pages drawn, before the help line (0x76370): the page helper's Custom panel (kCustomInPlace false)
+at = 0xB3CDC
+call = "Dw3XlBgCustomDraw"
+[[hook]]  # the results' second page's draw (0xB5F10) with its pieces placed, before it sends them: XL's growth page for XL's unit (exp counting, Custom points in place)
+at = 0xB6AB9
+call = "Dw3XlBgResultsDraw"
+[[hook]]  # the pause page's order button (call 0x21AB0, player ebx): XL's 4 orders for XL's unit (src/game/xl_bg_battle.cpp)
+at = 0x24106
+call = "Dw3XlBgPauseOrder"
+on_true = 0x2410B  # after the call (its argument is popped at 0x24111)
+[[hook]]  # the pause page's refresh (0x2F830, edi = player) storing the order shown in 0x365CB0: XL's order 0-3
+at = 0x2FA69
+call = "Dw3XlBgPauseOrderShown"
+[[hook]]  # the pause page's draw, the order's name in eax: XL's order names
+at = 0x2C978
+call = "Dw3XlBgPauseOrderName"
+# Bodyguard member names in battle, PC option xl_bg_member_names (src/game/xl_bg_names.cpp)
+[[hook]]  # a unit's Name/Life label (0x87D00, esi = its slot, [ebp + 0x10] the unit) before it draws its name quads: an XL guard's member name as text, its "Bodyguard" picture cleared
+at = 0x8807B
+call = "Dw3XlBgMemberLabel"
+# XL's Warrior bodyguard (src/game/xl_warrior.cpp)
+[[hook]]  # the unit init's Warrior bodyguard branch: the officer's own name over the unit
+at = 0x13346
+call = "Dw3XlWarriorName"
+[[hook]]  # the Name/Life labels leave out the player by name: not the own officer as bodyguard
+at = 0x89312
+call = "Dw3XlWarriorOwnLabel"
+on_true = 0x89325
+[[hook]]  # a player's K.O. count stored: every 100th earns the warrior Double Musou
+at = 0xD6793
+call = "Dw3XlWarriorKo"
+[[hook]]  # an item's pickup applied: the joint Musou mod's full-Musou items and Imperial Seal
+at = 0x79850
+call = "Dw3WarriorJointPickup"
+[[hook]]  # the Double Musou ready check: XL's, with the warrior as player 2
+at = 0xB0A9B
+call = "Dw3XlWarriorReady"
+on_true = 0xB0BC7
+[[hook]]  # the partner's wait: the warrior as the partner
+at = 0x709C1
+call = "Dw3XlWarriorPartner"
+on_true = 0x709DC
+[[hook]]  # the wait's test of the partner's musou press: the warrior's pressed for it
+at = 0x709FA
+call = "Dw3XlWarriorPress"
+[[hook]]  # the wait's midpoint: the warrior for player 2
+at = 0x70A55
+call = "Dw3XlWarriorMid"
+[[hook]]  # the cut-in's midpoint: the warrior for player 2
+at = 0x70B9A
+call = "Dw3XlWarriorCutMid"
+[[hook]]  # the cut-in's joint musou: the warrior for player 2
+at = 0x70C54
+call = "Dw3XlWarriorCut"
+[[hook]]  # the drop-in listen's switch: off with a Warrior bodyguard (no player 2; slot 2 runs after player 1's)
+at = 0x7EAA0
+call = "Dw3XlWarriorNoJoin"
+[[hook]]  # Free Mode's character select about to run: the stage
+at = 0x85BFA
+call = "Dw3XlWarriorStage"
+[[hook]]  # the character select opening a slot: slot 2 as the warrior pick (player 1's pad, XL's officers)
+at = 0x381DE
+call = "Dw3XlWarriorSlot"
+[[hook]]  # the slot's list built: XL's officers only for the warrior pick
+at = 0x36D0F
+call = "Dw3XlWarriorListed"
+[[hook]]  # the list's test for player 1's own officer: the mod "any officer as Warrior bodyguard" takes him too
+at = 0x36DAA
+call = "Dw3AnyWarriorOwn"
+on_true = 0x36DB3
+[[hook]]  # may an officer be a player's bodyguard (Preparation, the Xbox's page): the same mod, a player's own too
+at = 0x21B74
+call = "Dw3AnyWarriorAllowed"
+on_true = 0x21B72
+[[hook]]  # the character select over: slot 2's pad back
+at = 0x382E7
+call = "Dw3XlWarriorSelectDone"
+[[hook]]  # Free Mode's picks: the second is the warrior, no player 2
+at = 0x85C30
+call = "Dw3XlWarriorPicked"
+[[hook]]  # the players set up: player 1's Warrior bodyguard fields
+at = 0x85C41
+call = "Dw3XlWarriorSetup"
+[[hook]]  # the battle's end saving player 1's fields: not the one-battle Warrior bodyguard
+at = 0xBAC29
+call = "Dw3XlWarriorKeepRecord"
+on_true = 0xBAC32
+[[hook]]  # the character select's bank picture 1 converted: XL's slot labels with the warrior pick
+at = 0x36C94
+call = "Dw3XlWarriorLabelPicture"
+[[hook]]  # the slot label's row: XL's WARRIOR BODYGUARD SELECT in slot 2
+at = 0x35CA7
+call = "Dw3XlWarriorLabelRow"
+[[hook]]  # the interim save's own case: whether player 1's Warrior bodyguard is XL's (xl_items.bin)
+at = 0xBB994
+call = "Dw3XlWarriorInterimSave"
+[[hook]]  # a Continue's players restored: XL's warrior mode back on for a save made with it
+at = 0x6E6AE
+call = "Dw3XlWarriorContinue"
+[[hook]]  # the HUD's update: XL's Double Musou cue counter (player 1 with the warrior)
+at = 0xB16DB
+call = "Dw3XlWarriorCue"
+[[hook]]  # the full gauge's pulse coloured: XL's cue colours
+at = 0xB1D7E
+call = "Dw3XlWarriorCueColour"
+[[hook]]  # the HUD's packet sent: XL's lightning over the gauge
+at = 0xB20B0
+call = "Dw3XlWarriorCueLight"
+[[hook]]  # a bodyguard's death: XL's warrior always gives the officer's last words
+at = 0xD723D
+call = "Dw3XlWarriorDeath"
+[[hook]]  # the messages' ready check: the warrior's quote loads the officer's own line
+at = 0xC70D8
+call = "Dw3XlWarriorQuoteClip"
+on_true = 0xC717A
+[[hook]]  # the message shown: the warrior's quote plays its line
+at = 0xC48C4
+call = "Dw3XlWarriorQuotePlay"
+on_true = 0xC48CA
+[[hook]]  # the message text: the warrior's quote is XL's last words
+at = 0xD6137
+call = "Dw3XlWarriorQuoteText"
+[[hook]]  # the message text, message 16: XL's "Bodyguard has retreated!" in a warrior battle
+at = 0xD61D7
+call = "Dw3XlWarriorRetreatText"
+# Costumes (src/game/xl_costume.cpp)
+[[hook]]  # an event actor's setup: a present player's character wears the chosen alternate colour, as XL
+at = 0x5EFEB
+call = "Dw3XlCostumeEventActor"
+[[hook]]  # the battle's models loaded: a Tactics outfit's own skeleton over the copy read
+at = 0x45F89
+call = "Dw3XlTacticsSkeleton"
+# XL's 5th weapons (src/game/xl_weapons.cpp); needs tools\xl\weapons_xbe.py's patches in default.xbe
+# --- the info getters / apply: 0x82..0xAA (5th) after the byte patches made the NPC branch >= 0xAB
+[[hook]]  # 0xE7400 (info of id/model eax): a 5th's info in .xlweap
+at = 0xE7419
+call = "Dw3XlWeaponInfo"
+on_true = 0xE7433  # ret
+[[hook]]  # 0xE7780 (info applied to unit ecx): the same
+at = 0xE7796
+call = "Dw3XlWeaponInfoApply"
+on_true = 0xE77B0
+[[hook]]  # 0xE7830 entry (apply id to a unit): the unit's weapon extras forgotten
+at = 0xE7830
+call = "Dw3XlWeaponFxClear"
+[[hook]]  # 0xE7830, id < 0xAB: a 5th id applies its fixed record
+at = 0xE7849
+call = "Dw3XlWeaponApplyId"
+on_true = 0xE7859  # mov [esp+8], eax; jmp 0xE77F0
+[[hook]]  # 0xE77F0 entry (apply record [esp+8] to unit [esp+4]): a 5th's Divine Helm / Musou Armor / kinds 27-29 / XL bits
+at = 0xE77F0
+call = "Dw3XlWeaponFx"
+# --- record makers: a 5th id's model = id - 41 (XL 0x195600)
+[[hook]]
+at = 0xE75F0
+call = "Dw3XlWeaponMakerModel"
+on_true = 0xE75FD
+[[hook]]
+at = 0xE7880
+call = "Dw3XlWeaponMakerModel"
+on_true = 0xE788D
+[[hook]]  # the random weapon box's record (0xE7990)
+at = 0xE7A41
+call = "Dw3XlWeaponMakerModel"
+on_true = 0xE7A4E
+[[hook]]  # "can character ecx use weapon eax" (0xE78C0): a 5th is its character's
+at = 0xE78D3
+call = "Dw3XlWeaponUsable"
+on_true = 0xE78E4  # pop ebp; ret
+# --- boxes / GET ITEM
+[[hook]]  # weapon box pickup, fixed weapon not owned (eax = id): the 5th record
+at = 0x79753
+call = "Dw3XlWeaponBox"
+on_true = 0x7975E
+[[hook]]  # GET ITEM grants weapon eax: a 5th -> xl_items.bin
+at = 0x7A5B3
+call = "Dw3XlWeaponGranted"
+# --- pictures
+[[hook]]  # 0x89E00, id edi not "?": 4th -> 3rd's, 5th -> 90 + n
+at = 0x89E15
+call = "Dw3XlWeaponPicture"
+on_true = 0x89E1D
+[[hook]]  # battle HUD, P1's weapon picture
+at = 0x89D30
+call = "Dw3XlWeaponHudPicture"
+on_true = 0x89D3C
+[[hook]]  # battle HUD, P2's
+at = 0x89D76
+call = "Dw3XlWeaponHudPicture2"
+on_true = 0x89D82
+[[hook]]  # the picture records made and released: Hu Tao's staff's two after the 131
+at = 0x89EA7
+call = "Dw3XlWeaponPictureRecords"
+on_true = 0x89E66
+[[hook]]
+at = 0x89FDD
+call = "Dw3XlWeaponPictureRecords"
+on_true = 0x89F50
+[[hook]]  # the picture builder's count: 131
+at = 0x89F28
+call = "Dw3XlWeaponPictureLoop"
+on_true = 0x89EC0
+[[hook]]  # the builder's bank entry esi (eax): 90-130 from .xlweap
+at = 0x89EC7
+call = "Dw3XlWeaponPictureSource"
+# --- the Weapon page: 5 cells (layout / moves: a later step)
+[[hook]]  # the list fill 0x1E9E0, replaced
+at = 0x1E9FD
+call = "Dw3XlWeaponList"
+on_true = 0x1EA56  # mov esp, ebp; pop ebp; ret
+[[hook]]  # the page set-up: cell 4 cleared too
+at = 0x1E68B
+call = "Dw3XlWeaponListInit"
+[[hook]]  # the Weapon page's cells: XL's 3 + 2 places, cell 4's block in .xlweap
+at = 0x1E151
+call = "Dw3XlWeaponCellPlace"
+[[hook]]  # the equip animation's start: the cursor cell's x
+at = 0x1E486
+call = "Dw3XlWeaponFlyX"
+[[hook]]  # and its y
+at = 0x1E4B2
+call = "Dw3XlWeaponFlyY"
+[[hook]]  # cursor up (XL's moves)
+at = 0x1ECBE
+call = "Dw3XlWeaponUp"
+on_true = 0x1ED78
+[[hook]]  # cursor down
+at = 0x1ECFF
+call = "Dw3XlWeaponDown"
+on_true = 0x1ED78
+[[hook]]  # cursor left
+at = 0x1ED23
+call = "Dw3XlWeaponLeft"
+on_true = 0x1ED78
+[[hook]]  # cursor right
+at = 0x1ED53
+call = "Dw3XlWeaponRight"
+on_true = 0x1ED78
+# --- the 5th weapons' own meshes (src/game/xl_weapon_meshes.cpp; xl\runan\weapon5.bin / weapon5.xft), indices 0x60-0x88
+[[hook]]  # the battle's texture manager created (0x82670): 0x30 textures / sets, not 0x28 (one more set below)
+at = 0x44E72
+call = "Dw3XlWeaponTexRoom"
+[[hook]]  # the weapon loader 0xE7510's end: texture + 41 meshes into a second slot array, info +0x30 = 0x60 + c
+at = 0xE75CE
+call = "Dw3XlWeaponMeshesLoad"
+[[hook]]  # mesh index -> slot, battle units (0x45FE0)
+at = 0x46010
+call = "Dw3XlWeaponMeshUnit"
+on_true = 0x46034
+[[hook]]  # mesh index -> slot, event actors' right hand (0x470E0)
+at = 0x47100
+call = "Dw3XlWeaponMeshActorA"
+on_true = 0x47123
+[[hook]]  # ... left hand
+at = 0x4712D
+call = "Dw3XlWeaponMeshActorB"
+on_true = 0x47150
+[[hook]]  # the event command 0x616B0: its clamp to 0x5F lets 0x60-0x88 through
+at = 0x616DA
+call = "Dw3XlWeaponMeshClamp"
+on_true = 0x616EB
+[[hook]]  # 0x616B0, mesh index -> slot (+0x1240)
+at = 0x61710
+call = "Dw3XlWeaponMeshEventA"
+on_true = 0x61734
+[[hook]]  # 0x616B0, mesh index -> slot (+0x1244)
+at = 0x6173E
+call = "Dw3XlWeaponMeshEventB"
+on_true = 0x6174F
+# The Tactics costume on the character select (src/game/xl_costume_select.cpp)
+[[hook]]  # a slot's loop starting (0x37D60, eax = the slot): its Tactics stop off
+at = 0x37D60
+call = "Dw3XlTacticsSlot"
+[[hook]]  # a slot opening / closing (0x378C0, eax = the slot): its Tactics stop off
+at = 0x378C0
+call = "Dw3XlTacticsSlot"
+[[hook]]  # the carousel turning (0x377D0; every cursor move): the active slot leaves the Tactics stop
+at = 0x377D0
+call = "Dw3XlTacticsTurn"
+[[hook]]  # button 8 pressed (its sound played; esi slot, edi cursor): Lu Bu / Sun Shang Xiang stop on Tactics
+at = 0x37F25
+call = "Dw3XlTacticsPrev"
+on_true = 0x38059
+[[hook]]  # button 4 pressed (its sound played; esi slot, edi cursor): the same
+at = 0x37F9F
+call = "Dw3XlTacticsNext"
+on_true = 0x38059
+[[hook]]  # confirm 0x110 storing the costume (0x442C0(slot [esp], 0 [esp + 4])): 2 on the Tactics stop
+at = 0x37E7D
+call = "Dw3XlTacticsConfirm"
+[[hook]]  # confirm 0x400 storing the costume (0x442C0(slot [esp], 1 [esp + 4])): 2 on the Tactics stop
+at = 0x37ED2
+call = "Dw3XlTacticsConfirm"
+[[hook]]  # VS, same character in both slots (mode 9, slot 2 done): keep the picks when one is Tactics
+at = 0x38090
+call = "Dw3XlTacticsSameChar"
+on_true = 0x380A8
+[[hook]]  # the key art's draw (0x36170): its CLUT (edx; ecx the type shown)
+at = 0x361AB
+call = "Dw3XlTacticsArtClut"
+[[hook]]  # the key art's draw: tile esi's texture (ecx)
+at = 0x361DC
+call = "Dw3XlTacticsArtTile"
+[[hook]]  # the big face's draw (0x894E0(face [esp], 0))
+at = 0x36A73
+call = "Dw3XlTacticsFace"
+[[hook]]  # ... drawn: the cache back
+at = 0x36A78
+call = "Dw3XlTacticsFaceDone"
+[[hook]]  # a carousel face's draw (0x894E0(face [esp], 0))
+at = 0x36903
+call = "Dw3XlTacticsFace"
+[[hook]]  # ... drawn
+at = 0x36908
+call = "Dw3XlTacticsFaceDone"
+[[hook]]  # slot 2: player 1's chosen face (0x894E0([0x372954] [esp], 0))
+at = 0x35AC1
+call = "Dw3XlTacticsDoneFace"
+[[hook]]  # ... drawn
+at = 0x35AC6
+call = "Dw3XlTacticsFaceDone"
+[[hook]]  # the select's cleanup (0x36E30) past its key art freed (0x360F0): the Tactics pictures freed too
+at = 0x36F51
+call = "Dw3XlTacticsSelectEnd"
+[[hook]]  # a battle's set-up (0x6E410, every battle runner): the Tactics faces for players in costume 2
+at = 0x6E410
+call = "Dw3XlTacticsBattleFaces"
+[[hook]]  # a battle's end (0xBB620, every battle runner): the normal faces back
+at = 0xBB620
+call = "Dw3XlTacticsBattleOver"
+[[hook]]  # Free Mode's results done (0x6E690): a won battle against the Tactics Lu Bu unlocks his costume
+at = 0x6E718
+call = "Dw3XlTacticsFreeWon"
+[[hook]]  # 0xE6EE0's key art read (0x37200 returned, eax the buffer; esi the player)
+at = 0xE6F17
+call = "Dw3XlTacticsArtRead1"
+[[hook]]  # 0xB8F60's key art read, two-player list (eax the buffer; ebx the entry: + 0 char, + 0x2C costume)
+at = 0xB8FBE
+call = "Dw3XlTacticsArtRead2"
+[[hook]]  # 0xB9017's key art read, one player (eax the buffer; esi char, ebx costume)
+at = 0xB9035
+call = "Dw3XlTacticsArtRead3"
+# XL's Options: XL's list, Character Reset, Create Bodyguard Unit (src/game/xl_options.cpp)
+[[hook]]  # the Options bank's loader (0x9BBF0) past its 13 pictures: the texture place after them (edi) for XL's pictures
+at = 0x9BC4D
+call = "Dw3XlOptBankEnd"
+[[hook]]  # the Options list's input (0xA86A0, screen 1) past its pushes: XL's 10 rows (or the Xbox's 8 + Create Bodyguard Unit); a changed screen leaves with eax 1
+at = 0xA86CC
+call = "Dw3XlOptList"
+on_true = 0xA87A9  # pop edi / esi, eax 1, pop ebx / ecx, ret
+[[hook]]  # the Options list input's button loop: out at once (eax 0) when XL's list took the input
+at = 0xA86D3
+call = "Dw3XlOptListOut"
+on_true = 0xA87DB  # pop edi / esi, eax 0, pop ebx / ecx, ret
+[[hook]]  # the Options cursor's draw (0xA3A90) for screen 1 (esi screen, edx cursor): XL's selection and ring, nothing under XL's screens
+at = 0xA3AB0
+call = "Dw3XlOptCursor"
+on_true = 0xA4379  # its epilogue: pop edi / ebp / ebx / esi, add esp 0x24, ret
+[[hook]]  # the Options' picture draw (0x9BA40) before its sprite loop: the Xbox's bars at XL's places, XL's screens' faces
+at = 0x9BA76
+call = "Dw3XlOptDrawPre"
+[[hook]]  # the Options' picture draw past its sprites, before its letters: XL's pieces
+at = 0x9BB67
+call = "Dw3XlOptDrawPost"
+[[hook]]  # the same loop's step past a sprite (ebp its id): past the list's (0x16), XL's bars in place of the Xbox's
+at = 0x9BB49
+call = "Dw3XlOptListBars"
+[[hook]]  # the Options list's ring glow task (0x9E020) past its angle index (esi): XL's angle for the row (a cursor of 8 or 9 read past the Xbox's 8 entries)
+at = 0x9E038
+call = "Dw3XlOptGlowAngle"
+[[hook]]  # the Options list's decide task (0x9E230) past its angle index (ebx): XL's angle for the row
+at = 0x9E245
+call = "Dw3XlOptDecideAngle"
+[[hook]]  # the Options list's ring glow task (0x9E020) with its target (ebx, eax): XL's ring (radius 90)
+at = 0x9E070
+call = "Dw3XlOptGlowPlace"
+[[hook]]  # the Options list's decide task (0x9E230) with its target (esi, eax): XL's ring
+at = 0x9E284
+call = "Dw3XlOptDecidePlace"
+[[hook]]  # the Options list's selection pulse task (0x9DF10) past its sprite (esi = 0xF + cursor): the Xbox row's
+at = 0x9DF20
+call = "Dw3XlOptPulseRow"
+[[hook]]  # an Options list task's lock test (0x9DD23) past its cursor (eax): the Xbox row
+at = 0x9DD29
+call = "Dw3XlOptLockRowA"
+[[hook]]  # the ring glow task's lock test (0x9E175) past its cursor (ecx): the Xbox row
+at = 0x9E17B
+call = "Dw3XlOptLockRowB"
+# XL's Movie Gallery switch, Xtreme / Original on LT / RT (src/game/xl_options.cpp)
+[[hook]]  # the Options entered (0xA9AE0: 0x9C4B0 has cleared the state, the main loop next): the gallery starts on Xtreme
+at = 0xA9AE5
+call = "Dw3XlGalleryInit"
+[[hook]]  # the gallery's input (0xAA290, screen 17) past its pushes: LT / RT, the Xtreme set's input; handled leaves with eax 0
+at = 0xAA293
+call = "Dw3XlGalleryInput"
+on_true = 0xAA4EA  # pop edi / esi, eax 0, pop ebx, ret
+[[hook]]  # the same function's next instruction: B / Back on the Xtreme set go to the Xbox's own way out
+at = 0xAA298
+call = "Dw3XlGalleryBack"
+on_true = 0xAA45F  # sound 4, tasks cleared, screen 8, eax 1
+[[hook]]  # the gallery's draw (0x9D6F0, from 0xA3A90's case 17): the Xtreme set's
+at = 0x9D6F0
+call = "Dw3XlGalleryDraw"
+on_true = 0x9D9B6  # its ret (nothing pushed yet)
+[[hook]]  # the gallery's previews built (0x9B8A0, its bank at [esp + 0x10]): entry 22's upload pair is OP2's again
+at = 0x9B98E
+call = "Dw3XlGalleryPreviews"
+# XL's BG item / BG weapon drops and their GET ITEM (src/game/xl_bg_drops.cpp)
+[[hook]]  # the battle's picked-up lists cleared (battle init): no BG ones
+at = 0x41B20
+call = "Dw3XlBgDropsClear"
+[[hook]]  # a drop reached by a player (0x7A1D0, control record edi): the picker
+at = 0x7A243
+call = "Dw3XlBgPicker"
+[[hook]]  # a random item box before 0xC7B10 ([esp + 8] the entry): XL's BG item, 20% / 30% with XL's bodyguards out
+at = 0x797C7
+call = "Dw3XlBgItemBox"
+on_true = 0x797CC  # add esp, 0xC; the count raised; ret
+[[hook]]  # a random weapon box before 0xE7990 ([esp + 4] unit, [esp + 8] entry): XL's BG weapon
+at = 0x79713
+call = "Dw3XlBgWeaponBox"
+on_true = 0x79718  # add esp, 0x10; the count raised; pop ebp; ret
+[[hook]]  # an owned 4th weapon's box turning random, before 0xE7990 (the same stack): XL's BG weapon
+at = 0x7978B
+call = "Dw3XlBgWeaponBox"
+on_true = 0x79790  # add esp, 0x10; the count raised; pop ebp; ret
+[[hook]]  # GET ITEM's set-up before the lists are copied: BG ones after the others, the owned BG weapons noted
+at = 0x7A640
+call = "Dw3XlBgGetItemInit"
+[[hook]]  # an item's class (ecx = index): a BG item against the owned BG items (XL dbase 0x5AD4D0)
+at = 0x7A600
+call = "Dw3XlBgItemClass"
+on_true = 0x7A63B  # ret (eax = the class)
+[[hook]]  # an item granted (ecx = index): a BG item into the owned BG items
+at = 0x7A5E0
+call = "Dw3XlBgItemGrant"
+on_true = 0x7A5FF  # ret
+[[hook]]  # the item shown ([esp + 4] its index)
+at = 0x7C380
+call = "Dw3XlBgItemShown"
+[[hook]]  # the item box's name (ecx): XL's BG name
+at = 0x7D426
+call = "Dw3XlBgItemNameEcx"
+[[hook]]  # the item box's name (eax)
+at = 0x7D443
+call = "Dw3XlBgItemNameEax"
+[[hook]]  # the item box's name drawn (eax)
+at = 0x7D4A8
+call = "Dw3XlBgItemNameEax"
+[[hook]]  # the item box's stat text (edx, its width): the BG Elixir's
+at = 0x7D501
+call = "Dw3XlBgItemTextEdx"
+[[hook]]  # the item box's stat text drawn (ecx)
+at = 0x7D537
+call = "Dw3XlBgItemTextEcx"
+[[hook]]  # the item box's special text drawn (eax): the BG Healing Scroll's
+at = 0x7D58D
+call = "Dw3XlBgItemSpecialText"
+[[hook]]  # a weapon's "already have" test (edi = index): a BG weapon against the owned BG weapons
+at = 0x7B4C2
+call = "Dw3XlBgWeaponOwned"
+on_true = 0x7B4DE  # push ebx (the class)
+[[hook]]  # a weapon granted (eax = index in the copies): a BG weapon into the owned BG weapons
+at = 0x7A5A0
+call = "Dw3XlBgWeaponGrant"
+on_true = 0x7A5D7  # ret
+[[hook]]  # the choose-again list made (0x7CB90, the current at eax, group ecx): a BG group's owned weapon
+at = 0x7CBB1
+call = "Dw3XlBgChooseCurrent"
+[[hook]]  # the choice made (eax = id, edx = the current kept as the backup): a BG group's owned stand-in
+at = 0x7A9CD
+call = "Dw3XlBgChooseBackup"
+[[hook]]  # the current one kept: no new flag for a BG id
+at = 0x7A9FE
+call = "Dw3XlBgChooseKeep"
+on_true = 0x7AA05
+[[hook]]  # choose again: the backups back (edx, group eax): a BG group's owned weapon restored
+at = 0x7B740
+call = "Dw3XlBgChooseRestore"
+[[hook]]  # the weapon box's fill (0x7CC40, record ebp): BG or not
+at = 0x7CC48
+call = "Dw3XlBgWeaponShown"
+[[hook]]  # its attack (cl): XL's BG weapon attack
+at = 0x7CC94
+call = "Dw3XlBgWeaponAttack"
+[[hook]]  # its 4th-weapon mark (eax = id): none on a BG weapon
+at = 0x7CDE8
+call = "Dw3XlBgWeaponMark"
+[[hook]]  # its name (edx, width)
+at = 0x7CE03
+call = "Dw3XlBgWeaponNameEdx"
+[[hook]]  # its name (ecx, width)
+at = 0x7CE18
+call = "Dw3XlBgWeaponNameEcx"
+[[hook]]  # its name drawn (edx)
+at = 0x7CE71
+call = "Dw3XlBgWeaponNameEdx"
+[[hook]]  # an attribute's text (eax): the BG Elixir's
+at = 0x7D13F
+call = "Dw3XlBgWeaponAttrEax"
+[[hook]]  # an attribute's text drawn (ecx)
+at = 0x7D187
+call = "Dw3XlBgWeaponAttrEcx"
+[[hook]]  # a weapon picture (0x89E00, id edi): XL's BG picture (0x100 + id) sent, else a BG stand-in's id as 0x82
+at = 0x89E06
+call = "Dw3XlBgWeaponPicture"
+on_true = 0x89E5B  # pop edi; pop esi; ret
+# GET ITEM in XL's four sections: GET WEAPON, GET ITEM, BODYGUARD WEAPON, BODYGUARD ITEM (src/game/xl_bg_drops.cpp)
+[[hook]]  # GET ITEM's lists copied: the BG ones held back for pass 2, XL's BG pictures made
+at = 0x7A6B3
+call = "Dw3XlBgGetItemSplit"
+[[hook]]  # the weapons' section done (state 7, ecx the next state): pass 1 with no items goes to the BG sections
+at = 0x7B7E2
+call = "Dw3XlBgGetItemWeaponsDone"
+on_true = 0x7B7E4  # the frame, then the loop (edi set)
+[[hook]]  # the items' section done (state 0xF): pass 1 goes to the BG sections
+at = 0x7BA3D
+call = "Dw3XlBgGetItemItemsDone"
+on_true = 0x7BA42  # the frame, then the loop (edi set)
+[[hook]]  # the results bank converted ([esp + 0xC] the next place): XL's BODYGUARD WEAPON / ITEM title past it
+at = 0x7D674
+call = "Dw3XlBgGetItemTitle"
+[[hook]]  # the title window sent (packet esi): pass 2's title is XL's, 320 wide
+at = 0x7BEBA
+call = "Dw3XlBgGetItemTitleDraw"
+[[hook]]  # the weapon box's picture (edx = id): a BG one's XL picture
+at = 0x7D854
+call = "Dw3XlBgWeaponPicBox"
+[[hook]]  # the choose-again screen's picture (eax = id): a BG one's XL picture
+at = 0x7DC38
+call = "Dw3XlBgWeaponPicChoose"
+[[hook]]  # the item box's picture (edx = item): a BG one's XL picture
+at = 0x7D9D0
+call = "Dw3XlBgItemPicBox"
+[[hook]]  # an item picture (0x89A90, [esp + 0xC]): XL's BG picture (0x100 + kind) sent
+at = 0x89A98
+call = "Dw3XlBgItemPicture"
+on_true = 0x89AD4  # pop edi; pop esi; ret
+[[hook]]  # GET ITEM over, before its pictures are freed: XL's BG pictures freed
+at = 0x7BB0E
+call = "Dw3XlBgGetItemDone"
+[[hook]]  # XL's end-of-challenge screen once the result banner has shown
+at = 0x7125D
+call = "Dw3XlEndScreen"
+on_true = 0x7167E
+[[hook]]  # the Xtreme pause / end screen: XL's menu in place of the Xbox's pause loop
+at = 0xAFD4E
+call = "Dw3XlScreenRun"
+on_true = 0xAFD58
+[[hook]]  # its bands: PAUSE, the time and the button legend
+at = 0xAE201
+call = "Dw3XlScreenBands"
+[[hook]]  # its frozen frame: the password view collapses it
+at = 0xADD3B
+call = "Dw3XlScreenInset"
+[[hook]]  # its menu, RANK and password
+at = 0xAF69E
+call = "Dw3XlScreenDraw"
+[[hook]]  # RETRY / CHANGE PLAYER / NEXT CHALLENGE: no results, no Game Over
+at = 0x6E7F1
+call = "Dw3XlEndChoice"
+on_true = 0x6E827
+[[hook]]  # the challenge loop after a battle: the choice's next battle
+at = 0x85DA8
+call = "Dw3XlChallengeAgain"
+on_true = 0x85D71
+[[hook]]  # an Xtreme challenge's start: full Musou, no arrows
+at = 0x131B0
+call = "Dw3XlChallengeStart"
+[[hook]]  # and no bodyguards
+at = 0x41813
+call = "Dw3XlChallengeGuards"
+# the ranking page after an Xtreme challenge (src/game/xl_challenge.cpp)
+[[hook]]  # its category
+at = 0xB41E7
+call = "Dw3XlRankCategory"
+on_true = 0xB41F4
+[[hook]]  # its table
+at = 0xB8188
+call = "Dw3XlRankBuild"
+on_true = 0xB89A7
+[[hook]]  # Speed Demon's values as times
+at = 0xB7E4F
+call = "Dw3XlRankTime"
+on_true = 0xB7E79
+[[hook]]  # its title
+at = 0xB4B8E
+call = "Dw3XlRankTitle"
+# Options > Ranking: XL's Speed Demon, Balancing Act, Combo Mania and Ironman pages (src/game/xl_rank_pages.cpp)
+[[hook]]  # left from the first page: the last
+at = 0x9F3C4
+call = "Dw3XlRankPageLeft"
+[[hook]]  # right: 9 pages
+at = 0x9F537
+call = "Dw3XlRankPageRight"
+[[hook]]  # the title's text
+at = 0x9CFFA
+call = "Dw3XlRankPageTitle"
+[[hook]]  # the value label's text
+at = 0x9D054
+call = "Dw3XlRankPageLabel"
+[[hook]]  # the background tint
+at = 0x9D08D
+call = "Dw3XlRankPageTint"
+[[hook]]  # a row's holder
+at = 0x9D536
+call = "Dw3XlRankPageHolder"
+on_true = 0x9D543
+[[hook]]  # a row's value
+at = 0x9D5E8
+call = "Dw3XlRankPageValue"
+on_true = 0x9D5F5
+[[hook]]  # a value's text
+at = 0x9D619
+call = "Dw3XlRankPageFormat"
+on_true = 0x9D681
+[[hook]]  # map switch actions, logged in Xtreme challenges
+at = 0xC5410
+call = "Dw3XlChallengeSwitchLog"
+# Balancing Act's archers (src/game/xl_challenge.cpp)
+[[hook]]  # range bands
+at = 0xDDDAC
+call = "Dw3XlArcherBands"
+on_true = 0xDDDB1
+[[hook]]  # off the span: walk to the target
+at = 0xDDEE5
+call = "Dw3XlArcherSpan"
+on_true = 0xDDF4D
+[[hook]]  # no hold order
+at = 0xDDF3A
+call = "Dw3XlArcherOrder"
+on_true = 0xDDF44
+
+[[hook]]  # Mods screen: officers keep fighting when their commander falls (src/game/mods.cpp)
+at = 0x12729
+call = "Dw3NoRetreat"
+on_true = 0x12774
+[[hook]]  # a guard unit's life set, all but the current life (src/game/mods.cpp, mod_guard_hp: Michael's fix)
+at = 0x12EF8
+call = "Dw3GuardFullHealth"
+[[hook]]  # a player's bodyguard set up, past its items: its current life at the maximum (mods.cpp, mod_guard_hp)
+at = 0x1365F
+call = "Dw3GuardFullHealthBg"
+[[hook]]  # Mods screen: bodyguard formation for the players' guards (src/game/mods.cpp)
+at = 0xDE013
+call = "Dw3GuardFormation"
+[[hook]]  # Mods screen: walk through gates, players on foot get the CPU officers' collision mask (src/game/mods.cpp)
+at = 0x75781
+call = "Dw3WalkThroughGates"
+[[hook]]  # Mods screen: pick up items while mounted, a wider reach on a horse (src/game/mods.cpp)
+at = 0x7A1F1
+call = "Dw3MountedPickup"
+on_true = 0x7A214
+[[hook]]  # Mods screen: show all officers on the full map, sub-officers' dots as officers' (src/game/mods.cpp)
+at = 0x8EC78
+call = "Dw3MinimapOfficers"
+on_true = 0x8EC88
+[[hook]]  # Mods screen: no pause before a Musou attack, motion 0xAD (src/game/mods.cpp)
+at = 0x8B5EF
+call = "Dw3NoMusouPause"
+on_true = 0x8B803
+[[hook]]  # Mods screen: True Musou close-up, instead of the game's camera move 0xE1EA0 (src/game/true_musou_camera.cpp)
+at = 0x8B5F0
+call = "Dw3TrueMusouStart"
+on_true = 0x8B5F5
+[[hook]]  # its camera, each frame: the eye and the target of a timed camera set, its angles not yet
+at = 0xE3D25
+call = "Dw3TrueMusouCamera"
+[[hook]]  # the units before the camera meanwhile aren't drawn
+at = 0x8BB8E
+call = "Dw3TrueMusouHide"
+on_true = 0x8BB99
+[[hook]]  # Mods screen: no pause before a Musou attack, motions 0xA9 / 0xCC (src/game/mods.cpp)
+at = 0x8B641
+call = "Dw3NoMusouPause"
+on_true = 0x8B803
+[[hook]]  # Mods screen: AI walk, the Name/Life button walks and R3 is Name/Life while the buttons are read (src/game/mods.cpp)
+at = 0x6EBE0
+call = "Dw3AiWalkBegin"
+[[hook]]  # Mods screen: AI walk, the button table back after (src/game/mods.cpp)
+at = 0x6EC65
+call = "Dw3AiWalkEnd"
+[[hook]]  # Mods screen: play as NPCs, the CPU officers' or troops' moveset variation for a player (src/game/mods.cpp)
+at = 0x69B59
+call = "Dw3NpcMotion"
+[[hook]]  # Mods screen: play as NPCs, the CPU's weapon for an NPC player (src/game/mods.cpp)
+at = 0x130F5
+call = "Dw3NpcWeapon"
+[[hook]]  # Mods screen: play as NPCs, a player looks for the chosen character's own record on the stage (src/game/mods.cpp)
+at = 0x4173D
+call = "Dw3NpcCharFind"
+[[hook]]  # Mods screen: play as NPCs, none found: the player slot by the player's own character (src/game/mods.cpp)
+at = 0x41770
+call = "Dw3NpcCharSlot"
+[[hook]]  # Mods screen: play as NPCs, a player's officer record gets the chosen character (src/game/mods.cpp)
+at = 0x4181B
+call = "Dw3NpcCharRecord"
+[[hook]]  # Mods screen: play as NPCs, a player keeps the character's own colour, not the costume's (src/game/mods.cpp)
+at = 0x13226
+call = "Dw3NpcColour"
+on_true = 0x13662
+[[hook]]  # Mods screen: play as NPCs, the CPU's voice lines for an NPC player (src/game/mods.cpp)
+at = 0x695A7
+call = "Dw3NpcCpuVoice"
+[[hook]]  # all voice lines for CPU officers: a 10-line CPU bank's entry table is outside the sound object (src/game/voices.cpp)
+at = 0x16C60
+call = "Dw3CpuVoiceTable"
+on_true = "ret"
+[[hook]]  # all voice lines for CPU officers: the officer's line for a voice code in the 10-line bank (src/game/voices.cpp)
+at = 0x16EF0
+call = "Dw3CpuVoiceEntry"
+on_true = "ret"
+[[hook]]  # Nu Wa's WO2 costume (add-on pack): her CPU lines in fv2.xwb from the pack, past the file's end (src/game/wo2_nuwa.cpp)
+at = 0x17D84
+call = "Dw3Wo2NuWaCpuBank"
+[[hook]]  # DW3 Nu Wa vs WO2 Nu Wa: a second Nu Wa entry in the battle's model list (src/game/wo2_nuwa.cpp)
+at = 0x45F7F
+call = "Dw3Wo2MirrorList"
+[[hook]]  # ... the model loader's first pass, an entry: the WO2 files only for the second Nu Wa
+at = 0x44690
+call = "Dw3Wo2MirrorLoad1"
+[[hook]]  # ... its second pass (the models), an entry
+at = 0x446F0
+call = "Dw3Wo2MirrorLoad2"
+[[hook]]  # ... a unit's spawn record matched player 1's: that player's own unit
+at = 0x1303B
+call = "Dw3Wo2PlayerUnit1"
+[[hook]]  # ... player 2's
+at = 0x13067
+call = "Dw3Wo2PlayerUnit2"
+[[hook]]  # a unit's motion set-up: the WO2 player's unit in a Nu Wa mirror match takes the second slot's DW5 moves (src/game/wo2_nuwa.cpp)
+at = 0x456B8
+call = "Dw3Wo2MirrorMoves"
+[[hook]]  # ... a unit's render instance, its model slot found: the WO2 player's unit gets the second slot
+at = 0x46CDF
+call = "Dw3Wo2MirrorInstance"
+[[hook]]  # ... a player's voice bank about to be read: the WO2 bank only for the WO2 player
+at = 0x1802F
+call = "Dw3Wo2MirrorVoice"
+[[hook]]  # a mirror match's Tactics Sun Shang Xiang: her own dangling-bone spheres (src/game/xl_costume.cpp)
+at = 0x7497F
+call = "Dw3XlMirrorSpheres"
+[[hook]]  # a player's face in Nu Wa's WO2 costume, the VS mode battle screen (src/game/xl_costume_select.cpp)
+at = 0xE6529
+call = "Dw3Wo2FaceVs"
+[[hook]]  # ... drawn: the cache back
+at = 0xE652E
+call = "Dw3XlTacticsFaceDone"
+[[hook]]  # ... a player's HUD face (one player only: 2P has none)
+at = 0xB2087
+call = "Dw3Wo2FaceHud"
+[[hook]]  # ... drawn
+at = 0xB208C
+call = "Dw3XlTacticsFaceDone"
+[[hook]]  # a costume-2 face on the main menu's Continue panel, player 1 (the interim save's; src/game/xl_costume_select.cpp)
+at = 0x96452
+call = "Dw3CostumeFaceContinue1"
+[[hook]]  # ... drawn
+at = 0x96457
+call = "Dw3XlTacticsFaceDone"
+[[hook]]  # ... player 2
+at = 0x96487
+call = "Dw3CostumeFaceContinue2"
+[[hook]]  # ... drawn
+at = 0x9648C
+call = "Dw3XlTacticsFaceDone"
+[[hook]]  # a costume-2 player's face on the pause screen (src/game/xl_costume_select.cpp)
+at = 0xAEC44
+call = "Dw3CostumeFacePause"
+[[hook]]  # ... drawn
+at = 0xAEC49
+call = "Dw3XlTacticsFaceDone"
+[[hook]]  # the battle message formatter: a line past the stage bank's end skipped, not sprintf'd from null (src/game/battle_msg_guard.cpp)
+at = 0xC60A0
+call = "Dw3BattleMsgGuard"
+on_true = 0xC6277
+# the DW3 remaster's Six Secret Teachings and Guardian Secrets (Mods window, src/game/mods.cpp)
+[[hook]]  # a battle starting
+at = 0x71960
+call = "Dw3ModBattleStart"
+[[hook]]  # the points screen (Musou, Free): the battle's merit tripled
+at = 0xB3B40
+call = "Dw3ModMeritTriple"
+[[hook]]  # the results (every mode): the same, once a battle
+at = 0xB4880
+call = "Dw3ModMeritTriple"
+[[hook]]  # the Xbox's bodyguard growth: merit counted 1.5 times for the abilities
+at = 0x863E7
+call = "Dw3ModGuardianMerit"
+[[hook]]  # Mods screen: no turn lock, a hit records no target to face (src/game/mods.cpp)
+at = 0x159F2
+call = "Dw3NoTurnlock"
+on_true = 0x15A22
+[[hook]]  # Mods screen: True Musou finisher for generic officers, relinked in their command tables (src/game/mods.cpp)
+at = 0x69BD9
+call = "Dw3NpcTrueMusou"
+[[hook]]  # Mods screen: play as NPCs, a top weapon's playable moveset added to the battle's models (src/game/mods.cpp)
+at = 0x45F7F
+call = "Dw3NpcCloneLoad"
+[[hook]]  # Mods screen: play as NPCs, the playable moveset's tables for the NPC player's unit (src/game/mods.cpp)
+at = 0x13158
+call = "Dw3NpcCloneUnit"
+
+# QUIT GAME: an orb closing the game in the place of XL's ORIGINAL orb, the ring's storage for 8 orbs (src/game/quit_game.cpp)
+[[hook]]  # the menu bank loader converting picture esi: pictures 24 and 27 with QUIT GAME's rows
+at = 0xD9ED9
+call = "Dw3QuitBankPicture"
+[[hook]]  # the menu bank loader past its pictures: XL's ORIGINAL picture (the discs) past the bank
+at = 0xD9F19
+call = "Dw3QuitBankEnd"
+[[hook]]  # the main menu's item list built: QUIT GAME last
+at = 0x96C92
+call = "Dw3QuitAddItem"
+[[hook]]  # the banner's next item (0x453034), moved: read
+at = 0x95742
+call = "Dw3QuitBannerRead"
+on_true = 0x95748
+[[hook]]  # the same: set by the ring's setup
+at = 0x958D0
+call = "Dw3QuitBannerSet"
+on_true = 0x958D5
+[[hook]]  # the same: read by the menu frame
+at = 0x971DB
+call = "Dw3QuitBannerNext"
+on_true = 0x971E0
+[[hook]]  # the same: set by the ring's turn
+at = 0x975BB
+call = "Dw3QuitBannerTo"
+on_true = 0x975C1
+[[hook]]  # the lettering's item (0x45305C), moved: read
+at = 0x957E9
+call = "Dw3QuitLettersRead"
+on_true = 0x957EF
+[[hook]]  # the same: set by the ring's setup
+at = 0x958BB
+call = "Dw3QuitLettersSet"
+on_true = 0x958C0
+[[hook]]  # the same: set by the ring's turn
+at = 0x97652
+call = "Dw3QuitLettersTo"
+on_true = 0x97657
+[[hook]]  # the orb places (0x452FA8), moved: the orb draw
+at = 0x95AA9
+call = "Dw3QuitPlacesDraw"
+on_true = 0x95AAE
+[[hook]]  # the same: the ring's setup, 8 places
+at = 0x95DCF
+call = "Dw3QuitPlacesInit"
+on_true = 0x95DFE
+[[hook]]  # the ring's setup clearing the orbs' pulse: 8
+at = 0x95E09
+call = "Dw3QuitClear8"
+[[hook]]  # the ring's setup clearing the orbs' alpha: 8
+at = 0x95E15
+call = "Dw3QuitClear8"
+[[hook]]  # the orb packets (0x453144), moved: the ring's setup, 8 orbs
+at = 0x95E1C
+call = "Dw3QuitPackets"
+on_true = 0x95F13
+[[hook]]  # the same: the orb draw
+at = 0x95ABC
+call = "Dw3QuitPacketRead"
+on_true = 0x95AC3
+[[hook]]  # the same: allocated
+at = 0x96AE2
+call = "Dw3QuitPacketAlloc"
+on_true = 0x96AED
+[[hook]]  # the same: freed
+at = 0x96D7B
+call = "Dw3QuitPacketFree"
+on_true = 0x96D86
+[[hook]]  # the ring's placement (entry), for up to 8 orbs into our places
+at = 0x96F50
+call = "Dw3QuitPlace"
+on_true = "ret"
+[[hook]]  # the banner's picture for the current item: QUIT GAME's (the discs)
+at = 0x95726
+call = "Dw3QuitIconA"
+on_true = 0x95739
+[[hook]]  # the same for the next item
+at = 0x9574F
+call = "Dw3QuitIconB"
+on_true = 0x95762
+[[hook]]  # the same for the previous item
+at = 0x95773
+call = "Dw3QuitIconC"
+on_true = 0x95786
+[[hook]]  # an orb confirmed: QUIT GAME asks, closes the game on YES, else the loop goes on
+at = 0x97919
+call = "Dw3QuitChosen"
+on_true = 0x97AEB
+# Opening Edit engine runs traced, endings above all (src/game/oped_trace.cpp)
+[[hook]]  # the engine's entry: a stale "a scene's init failed" (0x5A5318) is cleared
+at = 0xF4EE0
+call = "Dw3OpEdStart"
+[[hook]]  # Musou ending: the 16 MB block (edi)
+at = 0xA16D2
+call = "Dw3OpEdMain"
+[[hook]]  # Musou ending: the 13 MB block (esi)
+at = 0xA16F4
+call = "Dw3OpEdSecond"
+[[hook]]  # Gallery ending: the 16 MB block (edi)
+at = 0xA1AC5
+call = "Dw3OpEdMain"
+[[hook]]  # Gallery ending: the 13 MB block (esi)
+at = 0xA1AE8
+call = "Dw3OpEdSecond"
+[[hook]]  # Musou ending: the engine's result (eax)
+at = 0xA175C
+call = "Dw3OpEdResult"
+[[hook]]  # Gallery ending: the engine's result (eax)
+at = 0xA1B48
+call = "Dw3OpEdResult"
+[[hook]]  # set-up: oped.bns and its read list (eax)
+at = 0xF4C76
+call = "Dw3OpEdSetupFile"
+[[hook]]  # set-up: the engine (eax)
+at = 0xF4C9B
+call = "Dw3OpEdSetupEngine"
+[[hook]]  # set-up: the views (eax)
+at = 0xF4CB0
+call = "Dw3OpEdSetupViews"
+[[hook]]  # set-up: the 128 KB buffer (eax)
+at = 0xF4CC5
+call = "Dw3OpEdSetupBuffer"
+[[hook]]  # scene 0 made (ebp)
+at = 0xF4D12
+call = "Dw3OpEdFirst"
+[[hook]]  # the workers' "a scene's init failed" (eax)
+at = 0xF4D27
+call = "Dw3OpEdInitFlag"
+[[hook]]  # a scene's run result (eax)
+at = 0xF4DB8
+call = "Dw3OpEdRun"
+[[hook]]  # the worker: a scene's init returned 0 (object in edi)
+at = 0x106852
+call = "Dw3OpEdWorkerFail"
+[[hook]]  # the skip callback answered 1
+at = 0x10609A
+call = "Dw3OpEdSkip"
+[[hook]]  # the skip callback answered 2
+at = 0x106092
+call = "Dw3OpEdSkip"
+
+# XL's Database, 4th category BODYGUARD EQUIPMENT (src/game/xl_database.cpp; its page in src/game/xl_bg_page.cpp)
+[[hook]]  # the Database bank's loader past its 8 pictures: XL's labels (2035 #3) and BG EQUIPMENT's picture (2035 #8)
+at = 0x1BDB3
+call = "Dw3XlDbBank"
+[[hook]]  # the top menu's sprite enables and places (entry): 4 labels and pictures at XL's places
+at = 0x1CA40
+call = "Dw3XlDbEnables"
+on_true = "ret"
+[[hook]]  # the top menu's animation (entry): XL's, over 4
+at = 0x1CB00
+call = "Dw3XlDbAnimate"
+on_true = "ret"
+[[hook]]  # the top menu's sprites sent (entry): the 4th label and picture first
+at = 0x1BC70
+call = "Dw3XlDbSend"
+[[hook]]  # the top menu's input (entry): over 4, the 4th opens XL's BG equipment page
+at = 0x1D3E0
+call = "Dw3XlDbInput"
+on_true = "ret"
+
+# Heap guard for the contiguous heap 0x423858 (src/game/heap_guard.cpp): the block list checked before each walk and
+# free, repaired from a shadow when a header was overwritten, double frees skipped
+[[hook]]  # the allocator's walk (entry): the list checked
+at = 0x81490
+call = "Dw3HeapGuardAlloc"
+[[hook]]  # the walk's ret with the new block (eax its header)
+at = 0x81520
+call = "Dw3HeapGuardAllocDone"
+[[hook]]  # a free (entry): the list checked, a block the heap does not hold skipped
+at = 0x81590
+call = "Dw3HeapGuardFree"
+on_true = "ret"
+[[hook]]  # the heap set up: the shadow starts over
+at = 0x815D0
+call = "Dw3HeapGuardInit"
+[[hook]]  # the battle loader (0x3A4B0) freeing its file buffer through the general heap, then again at its end: once
+at = 0x3A551
+call = "Dw3LoaderBufferFree"
+on_true = 0x3A556
+[[hook]]  # the battle loader's buffer size pushed (0x3A4B0): sectors, as it reads, + 64 bytes (src/game/heap_guard.cpp)
+at = 0x3A4E8
+call = "Dw3LoaderPad"
+[[hook]]  # the same in VS / Challenge (table 0x21F1EC)
+at = 0x3A522
+call = "Dw3LoaderPad"
+[[hook]]  # the buffer allocated (eax): its padding zeroed (src/game/heap_guard.cpp)
+at = 0x3A4F4
+call = "Dw3LoaderPadClear"
+[[hook]]  # the same in VS / Challenge
+at = 0x3A52E
+call = "Dw3LoaderPadClear"
+[[hook]]  # the generic scenes' file loaded: the Japanese slot packs' two-byte letters at the camera tracks' start (src/game/pack_scene_cameras.cpp)
+at = 0x62496
+call = "Dw3PackSceneCameras"
+# Right stick camera (src/game/camera_stick.cpp, camera_stick in settings.toml): the stick turns and raises the battle camera
+[[hook]]  # the plain follow's call 0xE41D0(camera, target, ..., height, near, far, speed): turn the eye, raise the height
+at = 0xE5729
+call = "Dw3CameraFollow"
+[[hook]]  # 0xE1230 has its pitch goal at [esp + 0x14]: tilt it with the raised eye
+at = 0xE137B
+call = "Dw3CameraPitchGoal"
+[[hook]]  # the plain follow's call returned
+at = 0xE572E
+call = "Dw3CameraFollowDone"
+[[hook]]  # mounted: the horse follow's call 0xE41D0 (as the plain one's)
+at = 0xE5843
+call = "Dw3CameraFollow"
+[[hook]]  # its call returned
+at = 0xE5848
+call = "Dw3CameraFollowDone"
+[[hook]]  # mounted, the other mount (0xE5850)'s call 0xE41D0
+at = 0xE58D1
+call = "Dw3CameraFollow"
+[[hook]]  # its call returned
+at = 0xE58D6
+call = "Dw3CameraFollowDone"
+# XL's 5th weapons: the built-in item on the detail panel, the bit-46 element rule, the bit-45 hit effect
+# (src/game/xl_weapon_fx.cpp)
+[[hook]]  # detail panel row: an empty row of a 5th weapon with a built-in item is drawn
+at = 0x2D7D3
+call = "Dw3XlWeaponItemRow"
+on_true = 0x2D8FC
+[[hook]]  # its name for the width test: the item's
+at = 0x2DA46
+call = "Dw3XlWeaponItemRowName"
+[[hook]]  # its name for the draw
+at = 0x2DA8C
+call = "Dw3XlWeaponItemRowName"
+[[hook]]  # its value: none
+at = 0x2DACB
+call = "Dw3XlWeaponItemRowValue"
+[[hook]]  # third element's damage: a bit-46 attacker needs attack flag 0x10
+at = 0x1517C
+call = "Dw3XlFifthElemCSkip"
+on_true = 0x151D4
+[[hook]]
+at = 0x15181
+call = "Dw3XlFifthElemCGo"
+on_true = 0x15183
+[[hook]]  # first / second elements: the same gate
+at = 0x1534D
+call = "Dw3XlFifthElemAB"
+[[hook]]  # the element's hit effect: the same gate
+at = 0x8B3C0
+call = "Dw3XlFifthElemFx"
+[[hook]]  # third element's other test: the same gate
+at = 0x8AF3F
+call = "Dw3XlFifthElemC2Skip"
+on_true = 0x8B1E2
+[[hook]]
+at = 0x8AF46
+call = "Dw3XlFifthElemC2Go"
+on_true = 0x8AF4C
+[[hook]]  # bit 45: the hit effect type 0x19
+at = 0x168C1
+call = "Dw3XlFifthWindSpark"
+[[hook]]  # type 0x19's entry
+at = 0x314D3
+call = "Dw3XlFifthWindEntry"
+[[hook]]  # type 0x19's scale
+at = 0x3169A
+call = "Dw3XlFifthWindScale"
+[[hook]]  # a unit type's attack table loaded: remember it for XL's per-attack flag 0x10 (src/game/xl_weapon_fx.cpp)
+at = 0x44C17
+call = "Dw3XlAttackTableLoaded"
+[[hook]]  # the HUD converter past its entry (the button icons' hook): XL's wind / sun element icons laid into the menu
+# atlas (src/game/xl_weapon_fx.cpp)
+at = 0xD8AA3
+call = "Dw3XlElementIconsAtlas"
+[[hook]]  # the detail panel's element icon: a 5th weapon's wind / sun
+at = 0x2DD04
+call = "Dw3XlElementIconPick"
+[[hook]]  # the detail panel cleared
+at = 0x2DDD0
+call = "Dw3XlElementIconClear"
+[[hook]]  # the detail panel's icon gate: wind / sun drawn
+at = 0x2D592
+call = "Dw3XlElementIconShow"
+on_true = 0x2D59F
+[[hook]]  # a single unit type's attack table loaded (0x44AF0, a player's own set): remembered too (src/game/xl_weapon_fx.cpp)
+at = 0x44B48
+call = "Dw3XlAttackTableLoaded2"
+[[hook]]  # a hit volume hits a unit: XL's wind (type 0x19)? (src/game/xl_weapon_fx.cpp)
+at = 0x31BEA
+call = "Dw3XlWindHitBegin"
+[[hook]]
+at = 0x31BEF
+call = "Dw3XlWindHitEnd"
+[[hook]]  # the hit's knockback: XL's wind's
+at = 0x154E5
+call = "Dw3XlWindKnock"
+[[hook]]  # a hit volume's per-type effect: XL's wind (type 0x19) leaves wind clouds (src/game/xl_weapon_fx.cpp)
+at = 0x3107C
+call = "Dw3XlWindVolume"
+[[hook]]  # the fire effect's update entry: a wind cloud runs XL's own update instead
+at = 0x49AD0
+call = "Dw3XlWindCloudUpdate"
+on_true = 0x49B7D
+[[hook]]  # a model's attack table loaded (0x44670: a playable character's own moves) (src/game/xl_weapon_fx.cpp)
+at = 0x4475B
+call = "Dw3XlAttackTableModel"
+[[hook]]  # Zhang Jiao's Thunder Staff: his forced elements are lightning (the hit)
+at = 0x15344
+call = "Dw3XlZhangJiaoHit"
+on_true = 0x1537B
+[[hook]]  # and their effect
+at = 0x8B509
+call = "Dw3XlZhangJiaoFx"
+on_true = 0x8B525
+
+# ---- XL's 5th weapons won as XL wins them (src/game/xl_weapon_unlocks.cpp; data xl\runan\fifth_unlocks.bin from
+# tools\xl\make_5th_unlocks.py; research side-session-notes xl_5th_weapons_unlocks.md) ----
+[[hook]]  # the battle setup's crate gate: 5th crates (0xB5..0xDD) need Very Hard and the character (XL 0x1061A0)
+at = 0x394AE
+call = "Dw3XlFifthCrateGate"
+on_true = 0x394EA
+[[hook]]  # open crate group (event action 21): log a 5th crate shown
+at = 0x92660
+call = "Dw3XlFifthCrateOpen"
+[[hook]]  # the weapon box pickup's fixed-weapon path: log a 5th weapon box
+at = 0x7973F
+call = "Dw3XlFifthBoxPicked"
+[[hook]]  # condition type 14: XL's 1000 K.O. rule for Zhuge Liang's 5th (slot 16, event 21)
+at = 0xC32A8
+call = "Dw3XlFifthZhugeLiang"
+on_true = 0xC36CA
+[[hook]]  # the Options' difficulty row: 4 values (Very Hard) with XL content on, as XL
+at = 0xA24E2
+call = "Dw3XlFifthVeryHard"
+on_true = 0xA24F4
+[[hook]]  # a broken crate's drop: log a 5th crate's (src/game/xl_weapon_unlocks.cpp)
+at = 0x93B80
+call = "Dw3XlFifthCrateBroken"
+[[hook]]  # a hidden crate shown by its opened group: log a 5th / XL rare-item crate's
+at = 0x93AB1
+call = "Dw3XlSpecialCrateShown"
+[[hook]]  # an interim save's crates and opened groups restored: log the special crates' state
+at = 0xBB21C
+call = "Dw3XlSpecialCratesRestored"
+[[hook]]  # a unit spawning, its drop: Diao Chan's Escape gives Lu Bu her 5th weapon (XL 0x2204A0, slot 67)
+at = 0x12E93
+call = "Dw3XlDiaoChanDrop"
+[[hook]]  # a dropped item spawned: log a 5th weapon's box
+at = 0x79D43
+call = "Dw3XlFifthBoxSpawned"
+[[hook]]  # Game Over's picture read (0x6E920, eax the buffer): XL's Tactics Game Over (src/game/xl_costume_select.cpp)
+at = 0x6E979
+call = "Dw3XlTacticsGameOver"
+
+[[hook]]  # the bow's aim each frame (eax = the player's control): the mouse aims player 1's bow (src/game/bow_aim.cpp)
+at = 0xB07B0
+call = "Dw3BowMouseAim"
+on_true = "ret"
+# battle scenes: a played-out scene's last line finishes instead of being cut at its fade out (src/game/scene_voice.cpp)
+[[hook]]  # a scene starting
+at = 0x63495
+call = "Dw3SceneStart"
+[[hook]]  # the scene's paragraphs ran out
+at = 0x63052
+call = "Dw3ScenePlayedOut"
+[[hook]]  # the scene's paragraphs ran out (second path)
+at = 0x632C3
+call = "Dw3ScenePlayedOut"
+[[hook]]  # the scene skipped
+at = 0x62939
+call = "Dw3SceneSkipped"
+[[hook]]  # the scene skipped (second path)
+at = 0x635FA
+call = "Dw3SceneSkipped"
+[[hook]]  # the scene cleanup's stop of a playing line
+at = 0x5EA1D
+call = "Dw3SceneKeepLine"
+on_true = 0x5EA22
+# XL's third sides (variants): the battle scenes read XL's side, 2 (src/game/xl_variant.cpp)
+[[hook]]  # scene script "side == n" (0x5FAD0)
+at = 0x5FAD7
+call = "Dw3XlVariantSceneSideEax"
+[[hook]]  # scene script "side == n" (0x61C9F)
+at = 0x61CA6
+call = "Dw3XlVariantSceneSideEcx"
+[[hook]]  # the scene data's per-side cast list (0x627DF)
+at = 0x627E6
+call = "Dw3XlVariantSceneSideEcx"
+[[hook]]  # Yi Ling's Stone Sentinel Maze check: XL's 83 / 85 (run as slot 30) count as 31 (src/game/xl_variant.cpp)
+at = 0xC77DD
+call = "Dw3XlYiLingMaze"
+[[hook]]  # Chi Bi's second XL dialogue file for sides 2 / 3 (src/game/xl_chi_bi.cpp)
+at = 0xC5D47
+call = "Dw3XlChiBiMessages"
+# the stage select's fourth side (Chang Ban 71, Chi Bi 75; src/game/xl_fourth_side.cpp)
+[[hook]]  # the row list's loop over the maps
+at = 0xD0801
+call = "Dw3XlFourthRowsStart"
+[[hook]]  # a map's row made
+at = 0xD08CB
+call = "Dw3XlFourthRow"
+[[hook]]  # a row's forces copied for drawing
+at = 0xCFD90
+call = "Dw3XlFourthForces"
+on_true = "ret"
+[[hook]]  # a side's picture packet
+at = 0xCF949
+call = "Dw3XlFourthPacket"
+on_true = 0xCF950
+[[hook]]  # a side's force for its picture
+at = 0xCFBC8
+call = "Dw3XlFourthForce"
+on_true = 0xCFBCF
+[[hook]]  # a side picked
+at = 0xD05E8
+call = "Dw3XlFourthPick"
+on_true = 0xD05FB
+[[hook]]  # the slot set from map and side
+at = 0x869DA
+call = "Dw3XlFourthSlot"
+[[hook]]  # slot -> map and side
+at = 0x86930
+call = "Dw3XlFourthWhere"
+on_true = "ret"
+[[hook]]  # map and side -> slot
+at = 0x86150
+call = "Dw3XlFourthSlotOf"
+on_true = "ret"
+[[hook]]  # in-battle dialogue past line 33 on XL maps (src/game/xl_chi_bi.cpp)
+at = 0x175D0
+call = "Dw3XlDialogueLine"
+on_true = "ret"
+[[hook]]  # XL's officer lines past the Xbox's voices (src/game/xl_chi_bi.cpp)
+at = 0x17560
+call = "Dw3XlOfficerLine"
+on_true = "ret"
+[[hook]]  # an officer line's text slot (log; src/game/xl_chi_bi.cpp)
+at = 0xD6323
+call = "Dw3XlOfficerTextLog"
+[[hook]]  # Chi Bi map files loaded (log; src/game/xl_chi_bi.cpp)
+at = 0x32F50
+call = "Dw3XlChiBiFileLog"
+[[hook]]  # Chi Bi's map picture, XL 72 / 73 the other way round (src/game/xl_chi_bi.cpp; XL 0x176FBC / 0x228250)
+at = 0x8E464
+call = "Dw3XlChiBiMapPicture"
+[[hook]]  # ... the other map drawer
+at = 0x8EF97
+call = "Dw3XlChiBiMapPicture"
+[[hook]]  # ... and the 3D map's fleet, as the map opens (XL 0x2158B0)
+at = 0x289E9
+call = "Dw3XlChiBiFlagStart"
+[[hook]]  # ... in the battle's history (XL 0x217500)
+at = 0x27790
+call = "Dw3XlChiBiFlagSet"
+[[hook]]  # Chi Bi's fires after a continue: not before the fire attack
+at = 0x60910
+call = "Dw3XlChiBiNoFiresYet"
+on_true = 0x609E1
+[[hook]]  # ... and after it whether the ships have moved or not
+at = 0x6091A
+call = "Dw3XlChiBiFiresAgain"
+[[hook]]  # a scene moves the fleet: the other way round on XL 72 / 73 (XL 0x12FED0)
+at = 0x60794
+call = "Dw3XlChiBiFleetBack"
+on_true = "ret"
+[[hook]]  # ... and its red sky
+at = 0x9AE0E
+call = "Dw3XlChiBiLightBeforeFire"
+[[hook]]  # ... and the record that they have been lit
+at = 0x9AD90
+call = "Dw3XlChiBiFireLit"
+[[hook]]  # a Musou course's stage (src/game/xl_musou.cpp): XTREME, XL's seven courses
+at = 0x866F0
+call = "Dw3XlMusouCourse"
+on_true = "ret"
+[[hook]]  # the Musou character list: XTREME leaves out all but XL's seven
+at = 0x36D13
+call = "Dw3XlMusouListSkip"
+on_true = 0x36D49
+[[hook]]  # the Musou character list's exclusions: XTREME takes XL's seven
+at = 0x36D1C
+call = "Dw3XlMusouListTake"
+on_true = 0x36DAA
+[[hook]]  # the Musou ending's movie: XTREME, EDMO_ETC for XL's seven
+at = 0xC1E30
+call = "Dw3XlMusouEnding"
+on_true = 0xC1E7C
+[[hook]]  # Musou Mode's introduction scenes: XTREME, XL's seven take the slot's (Free Mode's) XL introduction
+at = 0x1FC94
+call = "Dw3XlMusouIntro"
+on_true = 0x1FDDA
+[[hook]]  # Musou Mode's scene check for an officer met / defeated: XTREME, XL's per-slot mask (src/game/xl_victory.cpp)
+at = 0x8C21F
+call = "Dw3XlMusouSceneMask"
+on_true = 0x8C282
+[[hook]]  # "unit in area": XL's Guan Du tests a hidden commander by his cell (src/game/xl_victory.cpp)
+at = 0xC29B5
+call = "Dw3XlHiddenInArea"
+on_true = 0xC29BC
+[[hook]]  # Musou Mode's per-slot unit setup (base stories' officer swaps): skipped on XL stages but 95-97
+at = 0x3453A
+call = "Dw3XlMusouUnitSetup"
+on_true = 0x34551
+[[hook]]  # the Musou ending's text and pictures: XTREME, XL's for its seven (src/game/xl_musou.cpp)
+at = 0xC0B80
+call = "Dw3XlEndingText7"
+[[hook]]
+at = 0xC0BA2
+call = "Dw3XlEndingText8"
+[[hook]]
+at = 0xC0BE1
+call = "Dw3XlEndingRecap"
+[[hook]]
+at = 0xC0C16
+call = "Dw3XlEndingHistory"
+[[hook]]
+at = 0xC0C89
+call = "Dw3XlEndingTitle"
+[[hook]]
+at = 0xBE555
+call = "Dw3XlEndingPicture"
+[[hook]]  # a slot opened after a battle: XTREME, XL's own stage unlocks (src/game/xl_musou.cpp)
+at = 0xBA340
+call = "Dw3XlStageOpened"
+on_true = "ret"
+[[hook]]  # the unlock loops' writes of a slot's byte: XTREME, XL's own stage unlocks
+at = 0xBA39F
+call = "Dw3XlStageLoopOne"
+on_true = 0xBA3A6
+[[hook]]
+at = 0xBA409
+call = "Dw3XlStageLoopOne"
+on_true = 0xBA410
+[[hook]]
+at = 0xBA73A
+call = "Dw3XlStageLoopOne"
+on_true = 0xBA741
+[[hook]]
+at = 0xBA71E
+call = "Dw3XlStageLoopMusouOnly"
+on_true = 0xBA741
+[[hook]]
+at = 0xBA495
+call = "Dw3XlStageLoopBl"
+on_true = 0xBA49B
+[[hook]]
+at = 0xBA515
+call = "Dw3XlStageLoopBl"
+on_true = 0xBA51B
+[[hook]]
+at = 0xBA593
+call = "Dw3XlStageLoopBl"
+on_true = 0xBA599
+[[hook]]
+at = 0xBA614
+call = "Dw3XlStageLoopBl"
+on_true = 0xBA61A
+[[hook]]  # a file read into its buffer: Zhang Fei's C6 damage fix (src/game/zhang_fei_c6.cpp)
+at = 0x325CF
+call = "Dw3ZhangFeiC6"
+
+[[hook]]  # the Musou save list's stage name, row text (src/game/xl_musou.cpp: XL's short names in XTREME)
+at = 0x9D1B3
+call = "Dw3XlSaveListName1"
+on_true = 0x9D1BA
+[[hook]]
+at = 0x9D212
+call = "Dw3XlSaveListName2"
+on_true = 0x9D219
+[[hook]]  # the Free Mode stage select's pictures converted: XTREME's DIFFICULTY rows after them (src/game/xl_musou.cpp)
+at = 0xD06A4
+call = "Dw3XlDifficultyTexture"
+[[hook]]  # the stage select's info panel each frame: XL's in XTREME (no matchup line; the DIFFICULTY row)
+at = 0xCF14B
+call = "Dw3XlDifficultyRow"
+[[hook]]  # the Musou save list's pictures converted: XL's names, modes and Ru Nan picture after them (src/game/xl_save_list.cpp)
+at = 0xD4ED4
+call = "Dw3XlSaveListPictures"
+[[hook]]  # a Musou save list row's packets filled: the slot's XTREME / ORIGINAL, XL's stage name and picture
+at = 0xD467E
+call = "Dw3XlSaveListRow"
+[[hook]]  # the Musou save list's slot written: its mode
+at = 0xD5D4B
+call = "Dw3XlSaveListSave"
+[[hook]]  # LOAD GAME's slot chosen: its mode
+at = 0x85B41
+call = "Dw3XlSaveListLoad"
+[[hook]]  # merged Free Mode (src/game/xl_merged_free.cpp): the stage select opening, XTREME's pictures
+at = 0xD06D1
+call = "Dw3XlMergedOpen"
+[[hook]]  # merged Free Mode: the XTREME tag's picture after the stage select's
+at = 0xD06AA
+call = "Dw3XlMergedTagTexture"
+[[hook]]  # merged Free Mode: the rows of both modes laid over one list
+at = 0xD0926
+call = "Dw3XlMergedRows"
+[[hook]]  # merged Free Mode: a row's sides opening in ORIGINAL first
+at = 0xD0418
+call = "Dw3XlMergedSidesOpen"
+[[hook]]  # merged Free Mode: right past ORIGINAL's sides into XTREME's
+at = 0xD05A5
+call = "Dw3XlMergedRight"
+on_true = 0xD05B1
+[[hook]]  # merged Free Mode: left past XTREME's first side into ORIGINAL's
+at = 0xD0574
+call = "Dw3XlMergedLeft"
+on_true = 0xD0578
+[[hook]]  # merged Free Mode: both modes' sides drawn in one list
+at = 0xCF8F0
+call = "Dw3XlMergedSidesDraw"
+on_true = "ret"
+[[hook]]  # merged Free Mode: the base game's names and card into the stage select's pictures before they convert
+at = 0xD0664
+call = "Dw3XlMergedPicture"
+[[hook]]  # unified Musou Mode (src/game/xl_unified_musou.cpp): the Musou run's mode by its character
+at = 0x6E4C2
+call = "Dw3XlUnifiedMusouRun"
+[[hook]]  # a scene actor's event motion with no event motion bank: its own motion (src/game/xl_musou.cpp)
+at = 0x6C740
+call = "Dw3XlSceneNoEventBank"
+on_true = 0x6C76E
+[[hook]]  # a scene paragraph's text just set ([0x3C0568], eax): Cao Cao's stage line as Ziluan's in his costume (src/game/ziluan.cpp)
+at = 0x601A5
+call = "Dw3ZiluanSceneText"
+[[hook]]  # an officer's message, Japanese slot (ecx name number, eax line): Ziluan's officer-defeated line (src/game/ziluan.cpp)
+at = 0xD6348
+call = "Dw3ZiluanOfficerTextJp"
+[[hook]]  # ... English slot (eax name number, edx line)
+at = 0xD6378
+call = "Dw3ZiluanOfficerTextEn"
+[[hook]]  # a special line's text (eax, Japanese slot) about to go in its message: Cao Cao's as Ziluan's in his costume (src/game/ziluan.cpp)
+at = 0xC6211
+call = "Dw3ZiluanSpecialTextJp"
+[[hook]]  # ... (edx, English slot)
+at = 0xC6254
+call = "Dw3ZiluanSpecialTextEn"
+[[hook]]  # a message window's text (5th argument): Cao Cao's officer-defeated line as Ziluan's in his costume (src/game/ziluan.cpp)
+at = 0xC7D50
+call = "Dw3ZiluanMessage"
+[[hook]]  # ... (the English slot's window)
+at = 0xC7BF0
+call = "Dw3ZiluanMessage"
+[[hook]]  # a scene's next paragraph stopping a line still playing: on XL's stages it finishes (src/game/scene_voice.cpp)
+at = 0x601BB
+call = "Dw3SceneParagraphKeepLine"
+on_true = 0x601C0
+[[hook]]  # the second (contiguous) heap's size at start: 8 MB more, for the Musou ending's 13 MB (src/game/xl_extend.cpp)
+at = 0x8CC16
+call = "Dw3SecondHeapSize"
+[[hook]]  # XL's celebrations (src/game/xl_celebration.cpp): the ending set up, no character yet
+at = 0x91D80
+call = "Dw3XlCelebrationSetup"
+[[hook]]  # the Musou ending's variant for XL's seven, XL's cast rows
+at = 0x91CB0
+call = "Dw3XlEndingVariant"
+on_true = "ret"
+[[hook]]  # the gallery's "variant reached" check for XL's seven
+at = 0xA1630
+call = "Dw3XlEndingSeen"
+on_true = "ret"
+[[hook]]  # the gallery's ending for a character
+at = 0x91EA0
+call = "Dw3XlCelebrationGallery"
+[[hook]]  # the ending engine's script: XL's for the seven's scenes (past the cap at 0x20)
+at = 0xF46C7
+call = "Dw3XlCelebrationScript"
+on_true = 0xF46F2
+[[hook]]  # the ending's item loader: "none" (160) is no item (src/game/xl_celebration.cpp)
+at = 0xF7C90
+call = "Dw3XlCelebrationItemNone"
+on_true = 0xF7CE3
+[[hook]]  # an ending item's parts: none for "none"
+at = 0xF7CF0
+call = "Dw3XlCelebrationItemGet"
+on_true = 0xF7CF8
+[[hook]]
+at = 0xF7D00
+call = "Dw3XlCelebrationItemGet"
+on_true = 0xF7D0B
+[[hook]]
+at = 0xF7D10
+call = "Dw3XlCelebrationItemGet"
+on_true = 0xF7D1B
+[[hook]]  # XL's own celebration shots (src/game/xl_celebration.cpp, notes/xl_celeb_cut4.md): cut 4, XL shot 31
+at = 0x113F3C
+call = "Dw3XlC4PlayStart"
+on_true = 0x113F49
+[[hook]]
+at = 0x113FC2
+call = "Dw3XlC4Light"
+on_true = 0x113FC7
+[[hook]]
+at = 0x114371
+call = "Dw3XlC4NextPart"
+on_true = 0x114382
+[[hook]]
+at = 0x114971
+call = "Dw3XlC4Loop"
+on_true = 0x113FE3
+[[hook]]
+at = 0x114AB3
+call = "Dw3XlC4Setup"
+on_true = 0x114C5E
+[[hook]]
+at = 0x114CAC
+call = "Dw3XlC4AddProp"
+[[hook]]
+at = 0x114D14
+call = "Dw3XlC4Props"
+[[hook]]
+at = 0x114E59
+call = "Dw3XlC4Load"
+on_true = 0x1153AA
+[[hook]]
+at = 0x115440
+call = "Dw3XlC4Part2"
+[[hook]]  # XL's models the Xbox lacks: a cut's borrowed item numbers (src/game/xl_celebration.cpp)
+at = 0xF7C10
+call = "Dw3XlItemsReset"
+[[hook]]
+at = 0xF7CB6
+call = "Dw3XlItemsSector"
+on_true = 0xF7CC4
+[[hook]]  # cut 7, XL shot 55 (notes/xl_celeb_cut7.md)
+at = 0x12BFB1
+call = "Dw3XlC7Setup"
+on_true = 0x12C3AA
+[[hook]]
+at = 0x12C7E2
+call = "Dw3XlC7Load"
+on_true = 0x12CE16
+[[hook]]  # XL's changes to shared celebration shots (notes/xl_celeb_shared.md; cut 1's camera lift 0x11274B dropped:
+# it put the camera far above the Qiaos)
+at = 0x11119A
+call = "Dw3XlC5NoFireSetup"
+on_true = 0x1111B0
+[[hook]]
+at = 0x1106D1
+call = "Dw3XlC5NoFire"
+on_true = 0x11076A
+[[hook]]  # cut 8, XL shot 72 (notes/xl_celeb_cut8.md)
+at = 0x116D38
+call = "Dw3XlC8Setup"
+on_true = 0x1171E7
+[[hook]]
+at = 0x1174AC
+call = "Dw3XlC8Load"
+on_true = 0x117C29
+[[hook]]
+at = 0x117E5E
+call = "Dw3XlC8Effects"
+on_true = 0x117FBE
+[[hook]]
+at = 0x1165BC
+call = "Dw3XlC8Update"
+[[hook]]
+at = 0x1168EA
+call = "Dw3XlC8NoFire"
+on_true = 0x116983
+[[hook]]
+at = 0x116A7F
+call = "Dw3XlC8Draw"
+[[hook]]  # cuts 9 / 10, XL shots 78 / 86, the fireworks finale (notes/xl_celeb_cut9_10.md)
+at = 0xF4AD3
+call = "Dw3XlC10KeepShot"
+on_true = 0xF4BF6
+[[hook]]
+at = 0x1189E4
+call = "Dw3XlC9Background"
+on_true = 0x118A25
+[[hook]]
+at = 0x118A64
+call = "Dw3XlC9Setup"
+on_true = 0x118B7E
+[[hook]]
+at = 0x118BBF
+call = "Dw3XlC9AddProp"
+[[hook]]
+at = 0x118C37
+call = "Dw3XlC9Props"
+[[hook]]
+at = 0x118C68
+call = "Dw3XlC9Load"
+on_true = 0x11919C
+[[hook]]
+at = 0x1192A0
+call = "Dw3XlC9Slots"
+on_true = 0x119971
+[[hook]]
+at = 0x119AE5
+call = "Dw3XlC9Fireworks"
+[[hook]]
+at = 0x11885A
+call = "Dw3XlC9NoFire"
+on_true = 0x1188F3
+[[hook]]
+at = 0x119BAD
+call = "Dw3XlC10Background"
+on_true = 0x119BF6
+[[hook]]
+at = 0x119F0E
+call = "Dw3XlC10Setup"
+[[hook]]
+at = 0x119F54
+call = "Dw3XlC10AddProp"
+[[hook]]
+at = 0x119FC7
+call = "Dw3XlC10Props"
+[[hook]]
+at = 0x119FE7
+call = "Dw3XlC10Load"
+on_true = 0x11A61D
+[[hook]]
+at = 0x11A960
+call = "Dw3XlC10Fireworks"
+on_true = 0x11A976
+[[hook]]
+at = 0x11B50B
+call = "Dw3XlC10NoFire"
+on_true = 0x11B59E
+[[hook]]  # cut 7, XL shot 54 (Lu Bu)
+at = 0x12BE72
+call = "Dw3XlC7Background"
+on_true = 0x12BF68
+[[hook]]
+at = 0x12C47E
+call = "Dw3XlC7Attach"
+on_true = 0x12C7BC
+[[hook]]
+at = 0x12CF24
+call = "Dw3XlC7Slots"
+on_true = 0x12CFB7
+[[hook]]  # XL's fireworks (src/game/xl_fireworks.cpp)
+at = 0x11854D
+call = "Dw3XlFw9Update"
+[[hook]]
+at = 0x11891F
+call = "Dw3XlFw9Draw"
+[[hook]]
+at = 0x11ACD3
+call = "Dw3XlFw10Update"
+[[hook]]
+at = 0x11AFB3
+call = "Dw3XlFw10Draw"
+[[hook]]  # XL's fireworks' texture packs register in place (src/game/xl_fireworks.cpp)
+at = 0xF7A6C
+call = "Dw3XlFwPackInPlace"
+on_true = 0xF7A72
+[[hook]]  # XL's celebrations: the fire draw without the night fog (src/game/xl_celebration.cpp)
+at = 0xF9410
+call = "Dw3XlFireNoFog"
+[[hook]]
+at = 0xF9596
+call = "Dw3XlFireFogBack"
+
+[[hook]]  # cut 3 setup's item switch: XL shots 18/19/20's slots (borrows XL 178-182)
+at = 0x1129CE
+call = "Dw3XlC3Setup"
+on_true = 0x112BF1
+[[hook]]  # cut 3 setup's attach switch: shot 18's prop on slot 0, bone 0x14
+at = 0x112CCE
+call = "Dw3XlC3Attach"
+on_true = 0x1130A7
+[[hook]]  # cut 3 setup's chunk loads: XL shots 18/19/20
+at = 0x1130C0
+call = "Dw3XlC3Load"
+on_true = 0x1135E5
+[[hook]]  # cut 3 setup: chunks to the parts' cameras / motions
+at = 0x113617
+call = "Dw3XlC3Slots"
+on_true = 0x113671
+[[hook]]  # cut 3 frame: next camera part
+at = 0x113CBB
+call = "Dw3XlC3NextPart"
+on_true = 0x113CCC
+[[hook]]  # cut 3 frame: loop over XL's parts
+at = 0x113EB9
+call = "Dw3XlC3Loop"
+on_true = 0x1138F0
+[[hook]]  # cut 3 draws: shot 20 part 2 shows slots 0, 1, 3 only
+at = 0x113D5C
+call = "Dw3XlC3Draw"
+on_true = 0x113DF3
+
+[[hook]]  # XL cut 5 shots 38 / 40: setup's item switch (src/game/xl_celeb_c5.cpp)
+at = 0x110943
+call = "Dw3XlC5Setup"
+on_true = 0x110ACF
+[[hook]]  # cut 5 setup, slots instanced: 38's weapon slot, 40's weapon pair attached
+at = 0x110BF9
+call = "Dw3XlC5Attach"
+[[hook]]  # cut 5 setup's chunk loads: XL-only chunks
+at = 0x110C12
+call = "Dw3XlC5Load"
+on_true = 0x110FDD
+[[hook]]  # cut 5 setup, chunks to slots: shot 40's four parts
+at = 0x111020
+call = "Dw3XlC5Slots"
+on_true = 0x111080
+[[hook]]  # cut 5 play, next camera part (shot 40)
+at = 0x110497
+call = "Dw3XlC5NextPart"
+on_true = 0x1104A8
+[[hook]]  # cut 5 play loop's end: shot 40 plays four parts
+at = 0x110780
+call = "Dw3XlC5Loop"
+on_true = 0x1100E6
+
+[[hook]]  # cut 4, XL shots 28 / 29 (notes/xl_celeb_cut3_4b.md part B): the per-slot pose grounds the characters
+at = 0x114020
+call = "Dw3XlC4Pose"
+on_true = 0x114061
+[[hook]]  # cut 8, XL shots 68 / 69 (notes/xl_celeb_cut8.md): XL's stage type 0x19 (= type 0x18, its model swapped)
+at = 0x116B9A
+call = "Dw3XlC8Stage"
+on_true = 0x116CE3
+[[hook]]  # type-0x18 stage init's sector table: XL type 0x19's model (stage19.bin, oped.ovl sector 0x34000)
+at = 0x14EBF1
+call = "Dw3XlStage19Sector"
+on_true = 0x14EBF6
+[[hook]]  # cut 8 per-frame motion loop: shot 68's props fly off after frame 135
+at = 0x116236
+call = "Dw3XlC8Drift"
+
+# --- XL's Novice difficulty (src/game/xl_novice.cpp, notes/xl_novice.md)
+[[hook]]  # battle setup copies the profile difficulty: the Novice flag likewise
+at = 0x8773B
+call = "Dw3XlNoviceBattle"
+[[hook]]  # enemy officers' growth divisor on Easy: Novice 0xA0
+at = 0x419E4
+call = "Dw3XlNoviceGrowth"
+on_true = 0x41A08
+[[hook]]  # unit setup: Novice gives the player's side the +0x23C bonus
+at = 0x86DEA
+call = "Dw3XlNoviceUnit"
+on_true = 0x86E2F
+[[hook]]  # a drop's colour class: Novice all plain
+at = 0x79D46
+call = "Dw3XlNoviceDropColour"
+[[hook]]  # an item's pickup: Novice turns rare items into a random item box
+at = 0x797F4
+call = "Dw3XlNovicePickup"
+[[hook]]  # a weapon box's pickup: Novice rolls a random weapon
+at = 0x79700
+call = "Dw3XlNoviceWeaponBox"
+[[hook]]  # a random weapon's item slots: Novice 2 fewer
+at = 0xE7ADB
+call = "Dw3XlNoviceWeaponSlots"
+[[hook]]  # an item's level row: Novice 2 lower
+at = 0xC7A86
+call = "Dw3XlNoviceItemLevel"
+
+# --- XL Novice UI: NOVICE in Options, the Beginner Mode prompt (src/game/xl_options.cpp)
+[[hook]]  # Options getter (0x9C6B0), difficulty case (mov eax, [0x2469C4]): XL's shown value 0..4, past the clamp
+at = 0x9C6DA
+call = "Dw3XlNoviceGet"
+on_true = 0x9C776  # pop ebp, ret
+[[hook]]  # Options cycle's difficulty setter (mov [0x2469C4], esi): XL's value -> difficulty + Novice flag
+at = 0xA266F
+call = "Dw3XlNoviceSet"
+on_true = 0xA2675  # mov eax, esi; epilogue
+[[hook]]  # a value's ring animation (0x9EFA0 entry; eax value, ecx row, edx screen): the difficulty row's slot; LANGUAGE's none
+at = 0x9EFA0
+call = "Dw3XlNoviceRingTask"
+on_true = "ret"
+# Settings > LANGUAGE: the SUBTITLES row with seven languages, packs switched while the game runs (src/game/xl_options.cpp)
+[[hook]]  # Options getter (0x9C6B0), SUBTITLES case (mov eax, [0x2469D0]): the LANGUAGE value 0-6
+at = 0x9C6EF
+call = "Dw3LangRowGet"
+on_true = 0x9C776  # pop ebp, ret
+[[hook]]  # Options getter's VOCALS (item 0x10: mov eax, [0x2469CC]): the VOCALS row's voice set (src/game/voices.cpp)
+at = 0x9C6E8
+call = "Dw3VocRowGet"
+on_true = 0x9C776  # pop ebp, ret
+[[hook]]  # Options cycle's VOCALS setter (mov [0x2469CC], esi): the voice set (dub, combat voices, settings)
+at = 0xA268D
+call = "Dw3VocRowSet"
+on_true = 0xA2693  # mov eax, esi; epilogue
+[[hook]]  # Settings draw's highlight (0xA3A90 case 2, edx the row's bar y): PC OPTIONS' row y (src/game/xl_options.cpp)
+at = 0xA3D7D
+call = "Dw3PcRowHighlight"
+[[hook]]  # Settings input (0xA8950) with A pressed: PC OPTIONS opens its page (src/game/xl_options.cpp)
+at = 0xA8A8E
+call = "Dw3PcRowEnter"
+on_true = 0xA8AD4  # pop edi / esi / ebx, ret (eax 0)
+[[hook]]  # a Warrior bodyguard's weapon apply (0xE7830 call): WARRIOR ITEMS gives the officer's owned weapon + 5 items (src/game/xl_items.cpp)
+at = 0x13427
+call = "Dw3WarriorItems"
+on_true = 0x13435  # add esp, 0x20 (the hook left esp as if the call's 2 arguments were pushed)
+[[hook]]  # Options cycle with its new value (esi): LANGUAGE passes over a language with no pack
+at = 0xA255F
+call = "Dw3LangRowSkip"
+[[hook]]  # Options cycle's SUBTITLES setter (mov [0x2469D0], esi): the LANGUAGE value (slot, pack, settings)
+at = 0xA269C
+call = "Dw3LangRowSet"
+on_true = 0xA26A2  # mov eax, esi; epilogue
+[[hook]]  # the Options bank read (ebx), before its pictures are converted: LANGUAGE over the SUBTITLES label in English
+at = 0x9BC0C
+call = "Dw3XlOptBankLoaded"
+[[hook]]  # Settings draw (0xA3A90 case 2) setting the difficulty row's count 3/4: 4 with XL content on, XL's places
+at = 0xA3D93
+call = "Dw3XlNoviceRowDraw"
+on_true = 0xA3DAD  # mov ecx, [ebx] (eax = ebx + 0x20 set by the hook)
+[[hook]]  # Settings draw: highlighted word per row (eax value, edi row): NOVICE's drawn by us, others' slots 0-3
+at = 0xA3DE8
+call = "Dw3XlNoviceWord"
+on_true = 0xA3DF5  # next row
+[[hook]]  # Settings draw: chosen ring per row (eax value, ebx row): the difficulty row's slot
+at = 0xA3FAA
+call = "Dw3XlNoviceChosenRing"
+[[hook]]  # Settings build hiding VERY HARD's words (0x27 / 0x30) while locked: kept with XL content on
+at = 0xA2A34
+call = "Dw3XlNoviceVeryHardWord"
+on_true = 0xA2A4E
+[[hook]]  # Settings "Default Setting" writing the difficulty (Normal): Novice flag off with XL content on
+at = 0xA833B
+call = "Dw3XlNoviceDefault"
+[[hook]]  # main menu orb loop (0x97890), top of each frame: XL's Beginner Mode prompt once per boot (no xl_items.bin)
+at = 0x978C0
+call = "Dw3XlBeginnerPrompt"
+
+# --- XL Very Hard (src/game/xl_very_hard.cpp; on dw3::XlVeryHardRules(), F1 "Very Hard")
+[[hook]]  # 0xC67A0 officer stats, permille picked: XL's Very Hard values, written only if higher
+at = 0xC68A9
+call = "Dw3XlVeryHardOfficerStats"
+on_true = 0xC690E
+[[hook]]  # unit setup, enemy side on Very Hard (+120): XL +200
+at = 0x86E2C
+call = "Dw3XlVeryHardUnit"
+[[hook]]  # battle start after the officers' growth: enemy officers re-run 0xC67A0 one kind higher (XL 0x10F838)
+at = 0x42009
+call = "Dw3XlVeryHardOfficerBoost"
+[[hook]]  # 0xE7780, weapon attack bonus: also enemy named officers (XL 0x194A50 ..)
+at = 0xE77B9
+call = "Dw3XlVeryHardWeaponBonus"
+on_true = 0xE77CD
+[[hook]]  # officer unit setup: enemy named officers carry their 4th weapon (XL 0x1BD5CC)
+at = 0x12ECC
+call = "Dw3XlVeryHardFourthWeapon"
+on_true = 0x1300C
+[[hook]]  # a unit's item bonus added: XL's cap with XL content on (src/game/xl_very_hard.cpp)
+at = 0xE76A7
+call = "Dw3XlItemCapLifeBar"
+on_true = "ret"
+[[hook]]  # a unit's item bonus added: XL's cap with XL content on (src/game/xl_very_hard.cpp)
+at = 0xE76B9
+call = "Dw3XlItemCapLife"
+on_true = "ret"
+[[hook]]  # a unit's item bonus added: XL's cap with XL content on (src/game/xl_very_hard.cpp)
+at = 0xE76CB
+call = "Dw3XlItemCap25A"
+on_true = "ret"
+[[hook]]  # a unit's item bonus added: XL's cap with XL content on (src/game/xl_very_hard.cpp)
+at = 0xE76DA
+call = "Dw3XlItemCap25B"
+on_true = "ret"
+[[hook]]  # a unit's item bonus added: XL's cap with XL content on (src/game/xl_very_hard.cpp)
+at = 0xE76E9
+call = "Dw3XlItemCap25C"
+on_true = "ret"
+[[hook]]  # a unit's item bonus added: XL's cap with XL content on (src/game/xl_very_hard.cpp)
+at = 0xE76F7
+call = "Dw3XlItemCap25D"
+on_true = "ret"
+[[hook]]  # a unit's item bonus added: XL's cap with XL content on (src/game/xl_very_hard.cpp)
+at = 0xE7706
+call = "Dw3XlItemCap25E"
+on_true = "ret"
+[[hook]]  # a unit's item bonus added: XL's cap with XL content on (src/game/xl_very_hard.cpp)
+at = 0xE7715
+call = "Dw3XlItemCap25F"
+on_true = "ret"
+
+# --- the Weapon page's stat bars (src/game/xl_weapons.cpp)
+[[hook]]  # the bars' pulsing part 0x2FAA0, "without a weapon" pushed: the Xbox's 0x82, now a 5th weapon's id
+at = 0x2FAFF
+call = "Dw3XlWeaponBarsNone"
+
+# --- XL bodyguard info on Preparation > EQUIPMENT (src/game/xl_equip_bg.cpp)
+[[hook]]  # the page refresh 0x2F830 (Equipment / Personal / pause order), edi = its player: remembered for the draw
+at = 0x2F844
+call = "Dw3XlEquipBgPlayer"
+[[hook]]  # the Equipment / Personal draw (0x2BAD0), BODYGUARDS header placed: XL's NUMBER / TYPE / ORDERS, or the Warrior bodyguard
+at = 0x2C470
+call = "Dw3XlEquipBgPanel"
+on_true = 0x2C991  # past the Xbox's count / name / order text: the player's face and the packet's send
+[[hook]]  # the same draw's epilogue, its packet sent: the Warrior bodyguard's face and name picture (our packet)
+at = 0x2C9BD
+call = "Dw3XlEquipBgFace"
+[[hook]]  # the Equipment tabs' draw (0x236D0) sending a tab (esi): BODYGUARDS greyed with a Warrior bodyguard
+at = 0x2385B
+call = "Dw3XlEquipBgTab"
+
+# --- XL celebrations: the random cast loop (scene 0x22 exempt as XL; notes/xl_celebrations.md)
+[[hook]]  # the ending engine's random cast pick: XL drops the pool-4 rejection for scene 0x22 (Dong Zhuo)
+at = 0xF4875
+call = "Dw3XlCelebrationPickAny"
+on_true = 0xF4893
+
+# --- XL celebrations, cut 9's shared shots 73-75 (Xbox 55-57) and cut 1's camera in XL's scripts (src/game/xl_celeb_c6.cpp,
+# notes/xl_celeb_cut6.md)
+[[hook]]  # shot 56 = XL 74: one dancer under kingdom 3 (no seats on the night field), else three (Diao Chan v1)
+at = 0x118AAF
+call = "Dw3XlC9Shot74Items"
+on_true = 0x118B7E
+[[hook]]  # shots 55-57 = XL 73-75 under kingdom 3: camera 20 units down after the per-frame camera (Diao Chan v2's Qiaos)
+at = 0x118520
+call = "Dw3XlC9CameraShift"
+[[hook]]  # cut 1, kingdom 3: XL's camera shift (20 down; the dropped CameraLift had the sign wrong)
+at = 0x11274B
+call = "Dw3XlC1CameraShift"
+
+# --- XL celebrations: cast copy (code 0x82 in group 7) and quaternion FCVD motions (src/game/xl_celeb_anim.cpp)
+[[hook]]  # the engine's cast loop, a 0x82 slot: XL takes cut 7's slot for cut 8 (Zhu Rong v3 crashed loading cut 8)
+at = 0xF4906
+call = "Dw3XlCastCopy"
+on_true = 0xF490A
+[[hook]]  # the FCVD player: XL's quaternion FCVD motions (T-poses in cut 4 shot 29, cut 3 shot 20)
+at = 0x10A040
+call = "Dw3XlFcvdQuat"
+on_true = 0x10A0B6
+
+# --- XL celebrations: shot 78 draws no unposed cast (src/game/xl_celebration.cpp, notes/xl_celeb_cut9_10.md)
+[[hook]]  # cut 9 frame, shadow-volume loop (edi = this + 0x44 + 4k): no volume for an unposed slot
+at = 0x1187B4
+call = "Dw3XlC9ShadowUnposed"
+on_true = 0x1187C9
+[[hook]]  # cut 9 frame, +0x174 draw loop (esi = this + 0x174 + 4k): skip an unposed slot
+at = 0x1187F0
+call = "Dw3XlC9HeadUnposed"
+on_true = 0x11880B
+[[hook]]  # cut 9 frame, model draw loop (edi = this + 0x44 + 4k): skip an unposed slot
+at = 0x118822
+call = "Dw3XlC9BodyUnposed"
+on_true = 0x11883B
+
+# --- 16:9: the results' battle record laid out at the edges (src/game/taller_view.cpp kRecord)
+[[hook]]  # the battle record loop's entry
+at = 0xB3750
+call = "Dw3RecordOpen"
+[[hook]]  # after it returns
+at = 0xB3B98
+call = "Dw3RecordClose"
+
+# --- XL special Chi Bi (src/game/xl_special_chibi.cpp, notes/xl_special_chibi.md)
+[[hook]]  # stage select, side screen: confirm pressed: LT + RT held? (XL 0x1E1A74)
+at = 0xD04D8
+call = "Dw3XlSpecialChiBiConfirm"
+[[hook]]  # stage select over, map / side stored: the special start decided (XL 0x1E1ADC / 0x1E1CA8)
+at = 0xD0606
+call = "Dw3XlSpecialChiBiPick"
+[[hook]]  # character list, modes other than Musou: Free Mode leaves Lu Bu out after the special start (XL 0x1E5AF4)
+at = 0x36DA5
+call = "Dw3XlSpecialChiBiList"
+on_true = 0x36D49
+[[hook]]  # a unit's set-up done (esi): the Tactics Lu Bu's army in white / silver (XL 0x1BEAD0)
+at = 0x136EF
+call = "Dw3XlSpecialChiBiUnit"
+[[hook]]  # battle start music: Cham-ba-ra (track 38) with the Tactics Lu Bu (XL 0x144F28)
+at = 0x71A89
+call = "Dw3XlSpecialChiBiMusic"
+[[hook]]  # event action "play music": ignored while Cham-ba-ra is the override (XL 0x2265F0)
+at = 0xC5740
+call = "Dw3XlSpecialChiBiEventMusic"
+on_true = "ret"
+[[hook]]  # 16:9: Conditions' entry (0x29EB0), after its first instruction: its own layout (src/game/taller_view.cpp)
+at = 0x29EB1
+call = "Dw3MenuConditions"
+
+# --- XL bodyguards' own lines name their member (src/game/xl_bg_names.cpp)
+[[hook]]  # a guard's line queued (esi = the unit): an XL guard's member code as the speaker
+at = 0xD74EC
+call = "Dw3XlBgLineSpeaker"
+on_true = 0xD74F3
+[[hook]]  # notice formatter, Japanese: the member's name for the code
+at = 0xD610A
+call = "Dw3XlBgLineNameJp"
+[[hook]]  # notice formatter, English: the member's name for the code
+at = 0xD6130
+call = "Dw3XlBgLineNameEn"
+[[hook]]  # a guard's "Good Luck!" / "Forgive me." line (ecx = the unit): its member code
+at = 0xD7257
+call = "Dw3XlBgLineSpeakerEcx"
+on_true = 0xD725E
+[[hook]]  # the same for rows 0x1B-0x1C
+at = 0xD7293
+call = "Dw3XlBgLineSpeakerEcx"
+on_true = 0xD729A
+
+[[hook]]  # the staff roll's block: XL's credits with XL content on (F1; src/game/xl_celebration.cpp)
+at = 0x11A64A
+call = "Dw3XlCredits"
+on_true = 0x11A662
+
+[[hook]]  # a rare item's description box: XL's smaller letters (F1; src/game/xl_items.cpp)
+at = 0x2E375
+call = "Dw3XlDescLayout"
+
+[[hook]]  # XL's 8 x 5 item viewer grid (Database, results' All Items; F1; src/game/xl_items.cpp)
+at = 0x7CA10
+call = "Dw3XlViewerItem"
+on_true = "ret"
+[[hook]]  # XL's 8 x 5 item viewer grid (Database, results' All Items; F1; src/game/xl_items.cpp)
+at = 0x1DF52
+call = "Dw3XlViewerInGrid"
+on_true = 0x1DF57
+[[hook]]  # XL's 8 x 5 item viewer grid (Database, results' All Items; F1; src/game/xl_items.cpp)
+at = 0x7B209
+call = "Dw3XlViewerInGrid"
+on_true = 0x7B20E
+[[hook]]  # XL's 8 x 5 item viewer grid (Database, results' All Items; F1; src/game/xl_items.cpp)
+at = 0x7B2BD
+call = "Dw3XlViewerInGrid"
+on_true = 0x7B2C6
+[[hook]]  # XL's 8 x 5 item viewer grid (Database, results' All Items; F1; src/game/xl_items.cpp)
+at = 0x7A499
+call = "Dw3XlViewerInGrid"
+on_true = 0x7A49E
+[[hook]]  # XL's 8 x 5 item viewer grid (Database, results' All Items; F1; src/game/xl_items.cpp)
+at = 0x1DEFF
+call = "Dw3XlViewerLeft"
+on_true = 0x1DF49
+[[hook]]  # XL's 8 x 5 item viewer grid (Database, results' All Items; F1; src/game/xl_items.cpp)
+at = 0x1DF32
+call = "Dw3XlViewerRight"
+on_true = 0x1DF49
+[[hook]]  # XL's 8 x 5 item viewer grid (Database, results' All Items; F1; src/game/xl_items.cpp)
+at = 0x7B29D
+call = "Dw3XlViewerLeft"
+on_true = 0x7B2B4
+[[hook]]  # XL's 8 x 5 item viewer grid (Database, results' All Items; F1; src/game/xl_items.cpp)
+at = 0x7B334
+call = "Dw3XlViewerRight"
+on_true = 0x7B348
+[[hook]]  # XL's 8 x 5 item viewer grid (Database, results' All Items; F1; src/game/xl_items.cpp)
+at = 0x7C7DD
+call = "Dw3XlViewerDraw"
+on_true = 0x7C956
+
+[[hook]]  # a character's glyph slot: XL's added Japanese characters with XL's font (src/game/xl_japanese_text.cpp)
+at = 0x7ED50
+call = "Dw3XlKanjiSlot"
+on_true = "ret"
+
+[[hook]]  # name_us.tm2 converted at boot: past the tall font's 768 rows (src/game/xl_japanese_text.cpp)
+at = 0x7FEE6
+call = "Dw3XlNameUsPlace"
+
+[[hook]]  # the stage introduction's text box set up: Korean letters smaller, 26 x 5 (src/game/lang_korean.cpp)
+at = 0x1EF31
+call = "Dw3KoreanIntroBox"
+[[hook]]  # the introduction paragraph drawn: Korean into the English box's record, 336 letters
+at = 0x1EF41
+call = "Dw3KoreanIntroLimit"
+[[hook]]  # after it: Korean goes on in the English branch (fade-in and send for the English record)
+at = 0x1EF46
+call = "Dw3KoreanIntroJoin"
+on_true = 0x1F3CF
+[[hook]]  # a voice clip's play request: with German (src/game/lang_german.cpp) it waits while the channel plays
+at = 0x17E20
+call = "Dw3GermanPlayVoice"
+on_true = "ret"
+[[hook]]  # the sound update, each frame: the German pack's waiting dialogue line when the channel is free
+at = 0x1A6C0
+call = "Dw3GermanVoiceQueue"
+[[hook]]  # the voice loader's last step: with German, the clip's German recording copied into its buffer (src/game/lang_german.cpp)
+at = 0x19CC8
+call = "Dw3GermanVoiceFill"
+[[hook]]  # the title's PRESS START, first picture: at the Japanese program's y with its pictures (src/game/lang_german.cpp)
+at = 0xDA30D
+call = "Dw3JpPressStart"
+[[hook]]  # ... its second picture
+at = 0xDA343
+call = "Dw3JpPressStart"
+[[hook]]  # a scene's next paragraph while its line loads: with German, the line starts once loaded (src/game/lang_german.cpp)
+at = 0x601B2
+call = "Dw3GermanParagraphLoading"
+[[hook]]  # a stop of the voice: with German, the clip asked for last passes it by while it loads (src/game/lang_german.cpp)
+at = 0x17370
+call = "Dw3GermanStopLoading"
+on_true = "ret"
+[[hook]]  # a music change cancelling the voice clip still loading: with German, a clip the queue held back loads on
+at = 0x1765B
+call = "Dw3GermanKeepLoading"
+on_true = 0x17665
+[[hook]]  # a text's line count: with German, a word wider than its box counted at the glyph size it fits at (src/game/lang_german.cpp)
+at = 0x7EBE0
+call = "Dw3GermanWrapFit"
+[[hook]]  # a text box set up: with 日本語 the Japanese program's box for kanji (src/game/lang_german.cpp)
+at = 0x80030
+call = "Dw3JpTextBox"
+[[hook]]  # the Database's text routine: with 日本語 its Japanese texts at the Japanese program's sizes (src/game/lang_german.cpp)
+at = 0x1AD30
+call = "Dw3JpDatabaseText"
+[[hook]]  # the boot's font pictures: the Japanese name picture's spare cells empty again (src/game/jp_names.cpp)
+at = 0x7FE50
+call = "Dw3JpNamesReload"
+[[hook]]  # the player's panel, his unit's name number read: a costume's name for its wearer alone (src/game/jp_names.cpp)
+at = 0xB14C0
+call = "Dw3CostumeNamePanelSplit"
+[[hook]]  # ... the panel with one player
+at = 0xB14E4
+call = "Dw3CostumeNamePanel"
+[[hook]]  # ... the name over a unit
+at = 0x87D26
+call = "Dw3CostumeNameLabel"
+[[hook]]  # ... the target panel's unit
+at = 0x58058
+call = "Dw3CostumeNameTarget"
+[[hook]]  # ... its leader (a mirror match)
+at = 0x580F3
+call = "Dw3CostumeNameTargetLeader"
+[[hook]]  # ... its name drawn
+at = 0x58238
+call = "Dw3CostumeNameTargetDraw"
+[[hook]]  # the target panel's leader line: with 日本語 the leader's name with 軍団 (src/game/jp_names.cpp)
+at = 0x58456
+call = "Dw3JpLeaderName"
+[[hook]]  # the battle preparation header's VS built: with 日本語 the Japanese VS, and 総大将 (src/game/lang_german.cpp)
+at = 0x2ADC0
+call = "Dw3JpPrepVsBuild"
+[[hook]]  # ... the VS placed for the frame: with 日本語 at the Japanese place
+at = 0x2AAB9
+call = "Dw3JpPrepVsPlace"
+[[hook]]  # ... the header's page drawn: with 日本語 総大将 after it
+at = 0x2AC22
+call = "Dw3JpPrepCommander"
+[[hook]]  # the replay's page drawn: with Deutsch / Français its force names after it, whole (src/game/lang_german.cpp)
+at = 0xB23E3
+call = "Dw3PalReplayNames"
+[[hook]]  # Unit Info's lists' names: with 日本語 at the Japanese program's size (src/game/jp_names.cpp)
+at = 0x22CAF
+call = "Dw3JpUnitListName"
+[[hook]]  # Unit Info's leader's name: with 日本語 at the Japanese program's size (src/game/jp_names.cpp)
+at = 0x22408
+call = "Dw3JpUnitLeaderName"
+[[hook]]  # Unit Info's panel drawn: with 日本語 its leader's reading over the name (src/game/jp_names.cpp)
+at = 0x2251E
+call = "Dw3JpUnitReading"
+[[hook]]  # the stage's ranking's names: with 日本語 as the Japanese program's, with readings (src/game/jp_names.cpp)
+at = 0xB7E42
+call = "Dw3JpRankingName"
+[[hook]]  # ... the ranking screen's list drawn: the readings after it
+at = 0xB8076
+call = "Dw3JpRankingReading"
+[[hook]]  # the replay's officers' names: with 日本語 as the Japanese program's (src/game/jp_names.cpp)
+at = 0xB2DC9
+call = "Dw3JpReplayName"
+[[hook]]  # the results' defeated officers: with 日本語 as the Japanese program's (src/game/jp_names.cpp)
+at = 0xB5486
+call = "Dw3JpDefeatedName"
+[[hook]]  # the character select's name: a costume's own name on its stop (src/game/xl_costume_select.cpp)
+at = 0x36407
+call = "Dw3XlCostumeSelectName"
+[[hook]]  # ... built
+at = 0x365A4
+call = "Dw3XlCostumeSelectName"
+[[hook]]  # the character select's name, each frame: with 日本語 as the Japanese program's (src/game/jp_names.cpp)
+at = 0x36407
+call = "Dw3JpSelectName"
+[[hook]]  # ... built
+at = 0x365A4
+call = "Dw3JpSelectNameBuilt"
+[[hook]]  # ... the character select's list drawn: the reading after it
+at = 0x364C1
+call = "Dw3JpSelectReading"
+[[hook]]  # the battle preparation's player name: with 日本語 as the Japanese program's (src/game/jp_names.cpp)
+at = 0x2BC1A
+call = "Dw3JpPrepName"
+[[hook]]  # ... the battle preparation's list drawn: the reading after it
+at = 0x2C9BA
+call = "Dw3JpPrepReading"
+[[hook]]  # the results' stats page's and save list's officer name: with 日本語 as the Japanese program's
+at = 0xB6179
+call = "Dw3JpStatsName"
+[[hook]]  # ... that page's list drawn: the reading and the bodyguard count's 人 after it
+at = 0xB6AE2
+call = "Dw3JpStatsReading"
+[[hook]]  # the results' K.O. row's band: with 日本語 at the Japanese program's place, its 人 after the count
+at = 0xB52FD
+call = "Dw3JpKoRowBand"
+[[hook]]  # the replay's force names: with 日本語 the table's Japanese at the Japanese program's place (src/game/jp_names.cpp)
+at = 0xB26D6
+call = "Dw3JpReplayForceBox"
+[[hook]]
+at = 0xB26F3
+call = "Dw3JpReplayForceText"
+[[hook]]  # the battle-prep words' sprites built: with 日本語 cut where the Japanese program cuts them (src/game/jp_names.cpp)
+at = 0xC9460
+call = "Dw3JpPrepWordCut"
+[[hook]]  # the battle-prep words' right edges placed each frame: with 日本語 the Japanese widths (src/game/jp_names.cpp)
+at = 0x20758
+call = "Dw3JpPrepWordEdgeEdxLess"
+[[hook]]
+at = 0x20839
+call = "Dw3JpPrepWordEdgeEdxLess"
+[[hook]]
+at = 0x2BC67
+call = "Dw3JpPrepWordEdgeEaxLess"
+[[hook]]
+at = 0x2BD9A
+call = "Dw3JpPrepWordEdgeEcxMore"
+[[hook]]
+at = 0xB61C9
+call = "Dw3JpPrepWordEdgeEaxMore"
+[[hook]]
+at = 0xB6290
+call = "Dw3JpPrepWordEdgeEdxLess"
+[[hook]]
+at = 0xB66DE
+call = "Dw3JpPrepWordEdgeEaxLess"
+[[hook]]
+at = 0xB67F5
+call = "Dw3JpPrepWordEdgeEaxLess"
+[[hook]]  # the Musou load screen's officers: with 日本語 24 x 24 as the Japanese program's (src/game/jp_names.cpp)
+at = 0xAEC1E
+call = "Dw3JpLoadName"
+[[hook]]  # the character select's CLEAR: with 日本語 at the Japanese program's place (src/game/jp_names.cpp)
+at = 0x366D5
+call = "Dw3JpSelectClear"
+[[hook]]  # the Musou ending's line re-flowed: with 日本語 a Japanese text as it is (src/game/lang_german.cpp)
+at = 0xC0922
+call = "Dw3JpEndingNoWrap"
+on_true = 0xC0927
+[[hook]]  # the Musou ending's glyphs: with 日本語 each its own texture and palette, as the Japanese program (src/game/lang_german.cpp)
+at = 0xBE9F3
+call = "Dw3JpEndingGlyphTex"
+[[hook]]  # ... the palette its first glyph's (src/game/lang_german.cpp)
+at = 0xBE94A
+call = "Dw3JpEndingBufferTex"
+[[hook]]  # the Musou ending set up: with 日本語 its paragraphs' shown flags cleared (src/game/lang_german.cpp)
+at = 0xC20E5
+call = "Dw3JpEndingShownClear"
+[[hook]]  # the Musou ending's scroll: with 日本語 its rows 26 apart and 26 high, as the Japanese program (src/game/lang_german.cpp)
+at = 0xBEFEA
+call = "Dw3JpEndingFade"
+[[hook]]
+at = 0xBF083
+call = "Dw3JpEndingBottom"
+[[hook]]
+at = 0xBF0CF
+call = "Dw3JpEndingBottom"
+[[hook]]
+at = 0xBF119
+call = "Dw3JpEndingRowNext"
+[[hook]]  # ... the next paragraph let in at 0x1A6 - lines x 26
+at = 0xC1163
+call = "Dw3JpEndingNext"
+[[hook]]
+at = 0xC15F3
+call = "Dw3JpEndingNext"
+[[hook]]
+at = 0xC18E3
+call = "Dw3JpEndingNext"
+[[hook]]
+at = 0xC1D23
+call = "Dw3JpEndingNext"
+[[hook]]
+at = 0xC1DF3
+call = "Dw3JpEndingNext"
+[[hook]]
+at = 0xC1E93
+call = "Dw3JpEndingNext"
+[[hook]]
+at = 0xC1EE3
+call = "Dw3JpEndingNext"
+[[hook]]
+at = 0xC1F33
+call = "Dw3JpEndingNext"
+[[hook]]
+at = 0xC1F83
+call = "Dw3JpEndingNext"
+[[hook]]
+at = 0xC202C
+call = "Dw3JpEndingNext"
+[[hook]]  # the Musou ending's $player: with 日本語 the Japanese name (src/game/lang_german.cpp)
+at = 0xC05A9
+call = "Dw3JpEndingName"
+[[hook]]  # ... $son
+at = 0xC06F9
+call = "Dw3JpEndingName"
+[[hook]]  # ... $king, $boss
+at = 0xC0801
+call = "Dw3JpEndingName"
+[[hook]]  # ... $force: 魏 呉 蜀
+at = 0xC060F
+call = "Dw3JpEndingForce"
+[[hook]]  # Unit Info's morale stars and troop bar: with 日本語 at the Japanese program's x (src/game/jp_names.cpp)
+at = 0x228B0
+call = "Dw3JpUnitMeterLeft"
+[[hook]]
+at = 0x22938
+call = "Dw3JpUnitMeterLeft"
+[[hook]]  # the prep panel's bodyguard labels: with 日本語 placed as the Japanese program's (src/game/jp_names.cpp)
+at = 0x2C922
+call = "Dw3JpGuardLabels"
+[[hook]]  # ... its values, in rows after the page (src/game/jp_names.cpp)
+at = 0x2C9BA
+call = "Dw3JpGuardValues"
+[[hook]]  # the Opening's variation row: with 日本語 its line never wraps (src/game/jp_names.cpp)
+at = 0x9D9DE
+call = "Dw3JpVariationWrap"
+[[hook]]  # ... and a line the wrap test thought two 12 lower, inside its box
+at = 0x9DA17
+call = "Dw3JpVariationY"
+
+[[hook]]  # the main menu's "start over the interim save?" box: with 日本語 the Japanese program's (jp_names.cpp)
+at = 0x969FF
+call = "Dw3JpResumeBox"
+[[hook]]  # ... and its text's lines
+at = 0x96A0C
+call = "Dw3JpResumeText"
+[[hook]]  # the bodyguard screen's box and cursor bar: with 日本語 the Japanese widths (src/game/jp_names.cpp)
+at = 0x202EF
+call = "Dw3JpGuardBox"
+[[hook]]
+at = 0x203FF
+call = "Dw3JpGuardCursor"
+[[hook]]  # the bodyguard screen's arrows: with 日本語 at the Japanese program's places (src/game/jp_names.cpp)
+at = 0x20590
+call = "Dw3JpGuardArrows"
+[[hook]]  # ... its rank and title labels
+at = 0x20722
+call = "Dw3JpGuardRankLabel"
+[[hook]]
+at = 0x20803
+call = "Dw3JpGuardRankLabel"
+[[hook]]  # ... its stat block
+at = 0x208E4
+call = "Dw3JpGuardStats"
+[[hook]]  # the bodyguard screen's count digits and stat bars: the Japanese x (src/game/jp_names.cpp)
+at = 0x20C2F
+call = "Dw3JpGuardCountEax"
+[[hook]]
+at = 0x20CAC
+call = "Dw3JpGuardCountEcx"
+[[hook]]
+at = 0x20985
+call = "Dw3JpGuardBars"
+[[hook]]  # the Database's officers sorted: with 日本語 by their readings (src/game/jp_names.cpp)
+at = 0x1A8D0
+call = "Dw3JpDatabaseSort"
+on_true = "ret"
+[[hook]]  # ... a tab's officers: with 日本語 by the readings' first kana (ア カ サ ...)
+at = 0x1A980
+call = "Dw3JpDatabaseTab"
+on_true = "ret"
+[[hook]]  # 한국어: the Database's fourteen tabs (ㄱ .. ㅎ): the scroll wrapped by 11 (src/game/jp_names.cpp)
+at = 0x1BF8F
+call = "Dw3KrDatabaseWrap"
+[[hook]]  # ... right on to scroll 10
+at = 0x1C3BE
+call = "Dw3KrDatabaseRight"
+on_true = 0x1C3C7
+[[hook]]  # ... its right arrow while scroll + 4 < 14
+at = 0x1AF76
+call = "Dw3KrDatabaseArrow"
+on_true = 0x1AF7E
+[[hook]]  # ... tabs 10-13 on the force tabs' packets: their cells by mode, NO DATA's lower
+at = 0x1B00C
+call = "Dw3KrDatabaseCells"
+[[hook]]  # 中文: the Database's 37 bopomofo tabs on packets 12-15, the cells of the four in view (src/game/jp_names.cpp)
+at = 0x1B01C
+call = "Dw3ZhDatabaseTabs"
+[[hook]]  # the Database list's readings: with 日本語 beside the names, as the Japanese program (src/game/jp_names.cpp)
+at = 0x1B3E4
+call = "Dw3JpDatabaseListReading"
+[[hook]]  # ... the header's reading above the name
+at = 0x1B463
+call = "Dw3JpDatabaseHeadReading"
+[[hook]]  # ... the years joined by ～
+at = 0x1B4AF
+call = "Dw3JpDatabaseYears"
+[[hook]]  # 0x7FC20's name number checked: with 日本語 the spare cells accepted (src/game/jp_names.cpp)
+at = 0x7FC49
+call = "Dw3JpSpareCellOk"
+[[hook]]  # the K.O. counter's orb drawn: with 日本語 its gold 人 after it (src/game/jp_names.cpp)
+at = 0x80DD5
+call = "Dw3JpKoPerson"
+[[hook]]  # the K.O. counter's digits about to be built (0x803A0): with 한국어 from further left, 인 beside them (src/game/jp_names.cpp)
+at = 0x803C7
+call = "Dw3KrKoDigits"
+[[hook]]  # Unit Info's side headers: with 日本語 at the Japanese program's size (src/game/jp_names.cpp)
+at = 0x22B25
+call = "Dw3JpUnitSideName"
+[[hook]]  # Unit Info's officers under the leader: with 日本語 at the Japanese program's size (src/game/jp_names.cpp)
+at = 0x224E6
+call = "Dw3JpUnitOfficerName"
+[[hook]]  # the target panel's name band: with 日本語 as long as the name, as the Japanese program's (src/game/jp_names.cpp)
+at = 0x583F6
+call = "Dw3JpPanelBand"
+[[hook]]  # the player's panel's name band: with 日本語 as the Japanese program's (src/game/jp_names.cpp)
+at = 0xB13A9
+call = "Dw3JpPlayerBand"
+[[hook]]  # the kanji drawer at a single byte: with 한국어 a space half a cell (src/game/lang_german.cpp)
+at = 0x7F76B
+call = "Dw3KrKanjiSpace"
+on_true = 0x7F7FD
+[[hook]]  # the kanji font's glyph search: a code under the table's first gets glyph 0 (src/game/lang_german.cpp)
+at = 0x7ED50
+call = "Dw3KanjiGlyphLow"
+on_true = "ret"
+[[hook]]  # a Latin text drawn: with German, a word wider than its box drawn at the glyph size it fits at
+at = 0x7F3F0
+call = "Dw3GermanTextFit"
+on_true = "ret"
+[[hook]]  # a text's width: with German, a string the code uses directly measured as its German copy (src/game/lang_german.cpp)
+at = 0x7EC90
+call = "Dw3GermanTextWidth"
+on_true = 0x7ED49   # (its ret: nothing pushed yet)
+[[hook]]  # sprintf: with German, a format the code pushes directly (the Conditions page's lines) put to its German copy
+at = 0x14F517
+call = "Dw3GermanSprintf"
+# the PAL letters (French é è à ç ...: bytes 0xA0-0xB7, the font's cells 96 on), measured and drawn where the Latin
+# text routines skip bytes past 0x7F (src/game/lang_german.cpp)
+[[hook]]  # a word's width: its first letter
+at = 0x7EB6C
+call = "Dw3LetterWordFirst"
+on_true = 0x7EB89
+[[hook]]  # a word's width: its next letters
+at = 0x7EBA0
+call = "Dw3LetterWordNext"
+on_true = 0x7EB89
+[[hook]]  # a text's width
+at = 0x7ED02
+call = "Dw3LetterTextWidth"
+on_true = 0x7ED2C
+[[hook]]  # a text's line count
+at = 0x7EC4C
+call = "Dw3LetterLines"
+on_true = 0x7EC78
+[[hook]]  # a letter drawn: its cell
+at = 0x7F553
+call = "Dw3LetterDraw"
+on_true = 0x7F561
+[[hook]]  # the drawn letter's advance
+at = 0x7F595
+call = "Dw3LetterAdvance"
+on_true = 0x7F5AC
+
+[[hook]]  # draw distance mod: the battle's fog start / end per view, after its step (mods.cpp)
+at = 0xE9EC9
+call = "Dw3DrawDistance"
+
+[[hook]]  # terrain cell rectangle: clamp its lower bounds at 0 (a far draw distance overran the cell buffer; mods.cpp)
+at = 0xCE4F7
+call = "Dw3CellRectClamp"
+
+[[hook]]  # draw distance Highest: the terrain cell records go to a bigger list (mods.cpp)
+at = 0xCD5C8
+call = "Dw3GroundList"
+
+[[hook]]  # terrain cell record: skip once its list is full (mods.cpp)
+at = 0xCD150
+call = "Dw3CellRecordFull"
+on_true = "ret"
+
+[[hook]]  # more units drawn mod: the unit draw limit, set at battle setup (mods.cpp)
+at = 0x451B4
+call = "Dw3MoreUnits"
+[[hook]]  # more than 32 people: a swing's record of who it hit, 64 bits (mods.cpp)
+at = 0x16AD8
+call = "Dw3HitBit"
+[[hook]]  # how many units are in view, for the log (mods.cpp)
+at = 0x47269
+call = "Dw3UnitsInView"
+# CPU officers' costumes (src/game/cpu_costumes.cpp; Mods window)
+[[hook]]  # a unit's set-up past its colour (esi): a CPU copy of a player's officer in the alternate colour
+at = 0x13763
+call = "Dw3CpuCostumeUnit"
+[[hook]]  # the battle's model list about to be made, the roster loaded: a player's costume beside a CPU copy
+at = 0x40AE0
+call = "Dw3CpuCostumeRoster"
+
+# the mouse pointing at a menu's option highlights it (src/game/menu_mouse.cpp)
+[[hook]]  # the pause menu's and the preparation screen's input (eax: player 1's cursor)
+at = 0x30570
+call = "Dw3MousePause"
+[[hook]]  # the Options list's input
+at = 0xA86A0
+call = "Dw3MouseOptList"
+[[hook]]  # the Options' other screens' input
+at = 0xA8950
+call = "Dw3MouseOptRows"
+[[hook]]  # the Options' Controller page's input (eax: the controller)
+at = 0x9FCB0
+call = "Dw3MouseOptController"
+[[hook]]  # the main menu's ring past its input; on_true its confirm (a click made while the ring turned)
+at = 0x97AE6
+call = "Dw3MouseRing"
+on_true = 0x978F7
+[[hook]]  # the main menu's two-choice bar, each frame (edi: 0 top, 1 bottom)
+at = 0x973CE
+call = "Dw3MouseBar"
+[[hook]]  # the message box, each frame: YES / NO
+at = 0x6D600
+call = "Dw3MouseYesNo"
+[[hook]]  # the preparation screen's Equipment page before its buttons
+at = 0x23CC3
+call = "Dw3MouseEquipment"
+[[hook]]  # ... its Weapon page
+at = 0x1EB58
+call = "Dw3MouseWeapons"
+[[hook]]  # ... its All Weapons list
+at = 0x24D2D
+call = "Dw3MouseAllWeapons"
+[[hook]]  # ... its Item page
+at = 0x26AB3
+call = "Dw3MouseItems"
+[[hook]]  # the Database's top menu (the Xbox's)
+at = 0x1D3E1
+call = "Dw3MouseDatabase"
+[[hook]]  # ... its OFFICERS
+at = 0x1C530
+call = "Dw3MouseOfficers"
+[[hook]]  # ... its WEAPONS
+at = 0x1DAC0
+call = "Dw3MouseDbWeapons"
+[[hook]]  # ... its ITEMS; on_true the cell shown
+at = 0x1DE70
+call = "Dw3MouseDbItems"
+on_true = 0x1DF49
+[[hook]]  # the stage select's stages before their buttons
+at = 0xD03BB
+call = "Dw3MouseStages"
+[[hook]]  # ... a stage's sides
+at = 0xD04C4
+call = "Dw3MouseSides"
+[[hook]]  # the Options' Ranking, its input
+at = 0x9F320
+call = "Dw3MouseRanking"
+[[hook]]  # ... its Movie Gallery's
+at = 0xAA290
+call = "Dw3MouseMovies"
+[[hook]]  # ... its Gallery's Endings'
+at = 0xA9CC0
+call = "Dw3MouseEndings"
+[[hook]]  # the Challenge list before its buttons
+at = 0x352CA
+call = "Dw3MouseChallenge"
+[[hook]]  # Unit Info before its buttons
+at = 0x2340F
+call = "Dw3MouseUnitInfo"
+[[hook]]  # the Xbox's Bodyguards page before its buttons (src/game/menu_mouse.cpp)
+at = 0x21F8F
+call = "Dw3MouseGuards"
+[[hook]]  # ... a click on a value as its left button
+at = 0x22078
+call = "Dw3MouseGuardsLeft"
+on_true = 0x220A3
+[[hook]]  # ... as its right button
+at = 0x22160
+call = "Dw3MouseGuardsRight"
+on_true = 0x2218B
+[[hook]]  # a positioned battle sound: the PS2's range, and out of the picture (src/game/battle_sound.cpp)
+at = 0x19D52
+call = "Dw3SoundRange"
+on_true = 0x19D59
+[[hook]]  # ... quieter out of the picture
+at = 0x19FF7
+call = "Dw3SoundQuieter"
+# A character a person plays is heard like a player, whoever's voice it has (src/game/played_voice.cpp)
+[[hook]]  # a shout, its bank chosen
+at = 0x695DD
+call = "Dw3PlayedVoice"
+[[hook]]  # ... on its way
+at = 0x695EF
+call = "Dw3PlayedVoiceEnd"
+[[hook]]  # ... its buffer: with none free a CPU's
+at = 0x19D85
+call = "Dw3PlayedVoiceBuffer"
+[[hook]]  # ... a battle for one: from where the player stands
+at = 0x19E2C
+call = "Dw3PlayedVoicePlace"
+on_true = 0x19E70
+[[hook]]  # ... a battle for two: at a player's level
+at = 0x19F1D
+call = "Dw3PlayedVoiceLevel"
+[[hook]]  # the end jingle started, every sound stopped: the player's voice plays on
+at = 0x7151E
+call = "Dw3DefeatCry"
+on_true = 0x71523
+[[hook]]  # the Now Loading screen's cut slot machine (src/game/loading_game.cpp): the screen's start
+at = 0x84A40
+call = "Dw3LoadingGameStart"
+[[hook]]  # ... a stage name picture read: its unused words made ready
+at = 0x84387
+call = "Dw3LoadingGamePicture"
+[[hook]]  # ... the end of its frame
+at = 0x8477B
+call = "Dw3LoadingGameFrame"
+[[hook]]  # ... loaded: it stays while the game is played
+at = 0x8495F
+call = "Dw3LoadingGameHold"
+on_true = 0x84967
+[[hook]]
+at = 0x849C7
+call = "Dw3LoadingGameHold"
+on_true = 0x84967
+[[hook]]  # bodyguards as strong as their player (src/game/guard_strength.cpp)
+at = 0x151FC
+call = "Dw3GuardStrengthLend"
+[[hook]]
+at = 0x15201
+call = "Dw3GuardStrengthBack"
+[[hook]]
+at = 0x14C9F
+call = "Dw3GuardWholeDamage"
+on_true = 0x14CC7
+[[hook]]
+at = 0x15262
+call = "Dw3GuardLastLife"
+on_true = 0x15266
+[[hook]]  # a player's musou starts: with whom as joint Musou (src/game/xl_warrior.cpp)
+at = 0x8B646
+call = "Dw3JointStart"
+on_true = 0x8B803
+[[hook]]  # the cut-in's camera: player 2's pair
+at = 0x70AED
+call = "Dw3JointCamera"
+[[hook]]
+at = 0x70B4F
+call = "Dw3JointFollow"
+[[hook]]
+at = 0x70C06
+call = "Dw3JointPlayer"
+[[hook]]
+at = 0x70C9C
+call = "Dw3JointPlayer"
+[[hook]]
+at = 0x70C43
+call = "Dw3JointStarter"
+[[hook]]  # the third element's trail: not without its meshes, made for one player only (src/game/battle_checks.cpp)
+at = 0x8AF08
+call = "Dw3NoTrail"
+on_true = 0x8B1E2
+[[hook]]  # the battle is over: a player without models has no pose (src/game/battle_checks.cpp)
+at = 0x70F6B
+call = "Dw3PlayerPoses"
+on_true = 0x710D0
+[[hook]]  # a Musou attack on a horse: only a player's stops the battle (src/game/battle_checks.cpp)
+at = 0x77AC6
+call = "Dw3MusouRiding"
+on_true = 0x77C69

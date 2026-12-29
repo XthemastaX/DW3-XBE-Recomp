@@ -1,0 +1,299 @@
+{
+ "source": "Dynasty Warriors 3 - Xtreme Legends Complete Edition (USA).iso",
+ "xl": {
+  "SLUS_206.17": [
+   1905272,
+   "42d262a3bc181921d537e52673319187"
+  ],
+  "LINKDAT2.BNS": [
+   460529664,
+   "b1e46d4c074785e9208b20adb43ea01f"
+  ],
+  "VOICEU.BNS": [
+   239400960,
+   "d102153d2f02c56330f58f8aa586d803"
+  ],
+  "VOICEJ.BNS": [
+   256215040,
+   "9deca9b2d87a9bdba336bd86accb4ac0"
+  ],
+  "BGM.BNS": [
+   173391872,
+   "4def80fbd15cd54c470264e08a34f7e7"
+  ],
+  "OPED.BNS": [
+   100552704,
+   "d77a529c35d1931b590225a4f42cd227"
+  ],
+  "LINKOVL.BNS": [
+   1001472,
+   "35af943886c557635929bc6f88f92e43"
+  ],
+  "MOVIE2\\EDMO_ETC.PSS": [
+   52805636,
+   "41ede1ea74e5a1ea7285ec3a5d396ca6"
+  ],
+  "MOVIE2\\M00_00.PSS": [
+   18087940,
+   "0d8474c41cdfbb5dfd169be66572830a"
+  ],
+  "MOVIE2\\M00_01.PSS": [
+   15319044,
+   "c9d23c60689a7fd059ae0cfd2ecddf1a"
+  ],
+  "MOVIE2\\M01_00.PSS": [
+   27475972,
+   "b2091b16b7a7ef64790797db208c1f32"
+  ],
+  "MOVIE2\\M01_02.PSS": [
+   24707076,
+   "6c11ee2d6899488fe616665728117e38"
+  ],
+  "MOVIE2\\M05_00.PSS": [
+   15220740,
+   "4ba8f339aa12d150feaa6c51df6d72f3"
+  ],
+  "MOVIE2\\M05_01.PSS": [
+   13664260,
+   "e2e2eac34939ee07364280b6e16d6c70"
+  ],
+  "MOVIE2\\M07_00.PSS": [
+   18464772,
+   "77e9e91339070f2feab6041d27564699"
+  ],
+  "MOVIE2\\M07_01.PSS": [
+   12845060,
+   "2c3c7e22bd0d6be49dec74a909877a6e"
+  ],
+  "MOVIE2\\M07_02.PSS": [
+   24150020,
+   "772fa6ebc0a7ba9c749ac8d47f308c4a"
+  ],
+  "MOVIE2\\M07_03.PSS": [
+   18186244,
+   "6c3657d1fd64633d84fdcd8074566e2d"
+  ],
+  "MOVIE2\\M08_00.PSS": [
+   17612804,
+   "4e0f821d846b0dc6ad745382687e6b92"
+  ],
+  "MOVIE2\\M08_01.PSS": [
+   11026436,
+   "373bd10e7ffeb674cebec9ae04e47c3b"
+  ],
+  "MOVIE2\\M08_02.PSS": [
+   13451268,
+   "b9c9dcb60d0edfc703933c4d2f3b1d69"
+  ],
+  "MOVIE2\\M11_00.PSS": [
+   14286852,
+   "33b5fcc5488d7d76d62b3da3d4a8b5bd"
+  ],
+  "MOVIE2\\M11_01.PSS": [
+   10338308,
+   "47256bb034cae1e01a18743a76d984e3"
+  ],
+  "MOVIE2\\M11_02.PSS": [
+   15925252,
+   "84c2db31498b19b15a92f73ced1c29a0"
+  ],
+  "MOVIE2\\M14_00.PSS": [
+   14516228,
+   "add62f68603c416c6d8c7a7ef474ddc8"
+  ],
+  "MOVIE2\\M14_01.PSS": [
+   15728644,
+   "d2cff03a0f333b475dd15612681c9610"
+  ],
+  "MOVIE2\\M14_02.PSS": [
+   15958020,
+   "0f98012e27af3615cae948fd0ff9e608"
+  ],
+  "MOVIE2\\M15_00.PSS": [
+   20480004,
+   "1d931f540cb41987add7a757270e760d"
+  ],
+  "MOVIE2\\M15_01.PSS": [
+   22675460,
+   "8466ec21b3197f47a9ef71aa6dd82267"
+  ],
+  "MOVIE2\\M18_00.PSS": [
+   16367620,
+   "9d17fc02740a62b290570e7641829ac0"
+  ],
+  "MOVIE2\\M18_01.PSS": [
+   17891332,
+   "33f9644db4ba70186b89a6be50b3304c"
+  ],
+  "MOVIE2\\M18_02.PSS": [
+   11616260,
+   "cb75977d0259171a2f2f7c35cc0e6c69"
+  ],
+  "MOVIE2\\M19_00.PSS": [
+   11714564,
+   "feffb5404f213b80b3410778a0f668fc"
+  ],
+  "MOVIE2\\M19_01.PSS": [
+   13828100,
+   "21e244dc2bf3f638ce5057de9a1853b5"
+  ],
+  "MOVIE2\\OPENING.PSS": [
+   26181636,
+   "d392150fab21966f5f95ca5527a5eae0"
+  ],
+  "MOVIE4\\M00_00.PSS": [
+   18038788,
+   "f849eca2193fd121cd44ee4fd7feb251"
+  ],
+  "MOVIE4\\M00_01.PSS": [
+   15269892,
+   "37c84d94ae06393e32639d90ad9d290b"
+  ],
+  "MOVIE4\\M01_00.PSS": [
+   27426820,
+   "47c5f134698171ea8894f8641bc8c1ae"
+  ],
+  "MOVIE4\\M01_02.PSS": [
+   24657924,
+   "d63427524bb08d445e96dfd65d8be57f"
+  ],
+  "MOVIE4\\M05_00.PSS": [
+   15171588,
+   "9ce1cb29384e65360f4f4cd388c2c8f2"
+  ],
+  "MOVIE4\\M05_01.PSS": [
+   13615108,
+   "a36e72e6382e7c28d1042ec31dce7a94"
+  ],
+  "MOVIE4\\M07_00.PSS": [
+   18415620,
+   "70eac7ec1197cf15e106a97a97212786"
+  ],
+  "MOVIE4\\M07_01.PSS": [
+   12795908,
+   "f0accb1f6f3cdba86cb909eec83db798"
+  ],
+  "MOVIE4\\M07_02.PSS": [
+   24100868,
+   "e4a1cb5c296783a1f2d251ee2b3ef53f"
+  ],
+  "MOVIE4\\M07_03.PSS": [
+   18137092,
+   "00f4a9c18492126e2d79286c1a9d71af"
+  ],
+  "MOVIE4\\M08_00.PSS": [
+   17563652,
+   "e0caf751edd23fa994679646344e4d1a"
+  ],
+  "MOVIE4\\M08_01.PSS": [
+   10977284,
+   "766e4e1cb5a1667247b759654664dca8"
+  ],
+  "MOVIE4\\M08_02.PSS": [
+   13402116,
+   "e7fd49024f5d79e1a808a9f62cc327ee"
+  ],
+  "MOVIE4\\M11_00.PSS": [
+   14237700,
+   "53522a849fcd1e5721d2bf8986e3bf51"
+  ],
+  "MOVIE4\\M11_01.PSS": [
+   10289156,
+   "4ff166363efdfb714cf0ee5794efa6cf"
+  ],
+  "MOVIE4\\M11_02.PSS": [
+   15876100,
+   "9f5b635afc39bdcd29d34fe1c8262d98"
+  ],
+  "MOVIE4\\M14_00.PSS": [
+   14467076,
+   "7297aff7e5f05c798369b3b26530ccae"
+  ],
+  "MOVIE4\\M14_01.PSS": [
+   15679492,
+   "5bb99ec313f7de315e3f2cd28ff4cc6a"
+  ],
+  "MOVIE4\\M14_02.PSS": [
+   15892484,
+   "ecdcdea5e8003ee0c3e69f74d8ab8fc2"
+  ],
+  "MOVIE4\\M15_00.PSS": [
+   20414468,
+   "b89324a5da96cd06befb424e7d1995b6"
+  ],
+  "MOVIE4\\M15_01.PSS": [
+   22626308,
+   "401e79a3a59c28ed6bc885c2df376bab"
+  ],
+  "MOVIE4\\M18_00.PSS": [
+   16318468,
+   "ec90487ebbaba241ed85ae649bbcb764"
+  ],
+  "MOVIE4\\M18_01.PSS": [
+   17825796,
+   "3855029be0d602c23c3ea0945f99512b"
+  ],
+  "MOVIE4\\M18_02.PSS": [
+   11567108,
+   "4775ac554f2ce4cffb523911f700aaed"
+  ],
+  "MOVIE4\\M19_00.PSS": [
+   11665412,
+   "f74d54989aabfa0b0f514f2fa47958fc"
+  ],
+  "MOVIE4\\M19_01.PSS": [
+   13778948,
+   "094eafcfa0a494db3ccd17e209b00015"
+  ]
+ },
+ "dw3": {
+  "SLUS_202.77": [
+   2513712,
+   "39462afd32fe7e97d61af9d476199c11"
+  ],
+  "LINKDATA.BNS": [
+   293441536,
+   "bd32e33bcacd2d006cb9d9577597feab"
+  ]
+ },
+ "xl_jp": {
+  "SLPM_651.70": [
+   1888888,
+   "6e802abeacb98821174790430fa58063"
+  ],
+  "LINKDAT2.BNS": [
+   457121792,
+   "fc3d2f2065083c452e05261e40067268"
+  ],
+  "KANJI.TM2": [
+   393408,
+   "50d8934a179f7cbc2589dde095affe29"
+  ]
+ },
+ "xl_kr": {
+  "SLPM_675.50": [
+   1901176,
+   "a8a3c55dffa4bd6cd884e69dcb39fe63"
+  ],
+  "SLPM_675.23": [
+   2447024,
+   "27bcafa92bae735aa770e223e1038432"
+  ],
+  "KANJI.TM2": [
+   393344,
+   "b9d93239892664665b514ed76bf11bf2"
+  ],
+  "LINKDAT2.BNS": [
+   458242048,
+   "93586f648431fef157dd3614edb2bc9a"
+  ],
+  "LINKDATA.BNS": [
+   293984256,
+   "7efbc3c51837b55c40a3252d38ddbc4f"
+  ],
+  "VOICE.BNS": [
+   256409600,
+   "df42c11e5024986b41ac64768dfa90ca"
+  ]
+ }
+}

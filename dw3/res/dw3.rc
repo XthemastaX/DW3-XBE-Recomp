@@ -1,0 +1,3 @@
+// exe icon: a neutral one (the release carries no game art); the runtime shows DW3.ico beside the exe instead when
+// there is one (the Lu Bu icon add-on, res\dw3_icon.ico: app::WindowIcon). The runtime also loads icon 1 for its windows
+1 ICON "dw3_neutral.ico"
