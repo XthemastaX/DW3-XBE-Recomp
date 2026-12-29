@@ -880,6 +880,26 @@ bool XlInstalled() {
          current ? "" : ", made by an older setup: run the setup again");
     return g_installed != 0;
 }
+
+// GameInfo::code_config: the hooks for this xbe when compiler\config\DW3.config (Setup's) is gone: XL's with its tables
+// in the xbe (.xlitem, as above), else the base game's. Picked by name alone it was dw3_sign.toml, which has no hooks:
+// a crash as the first stage or demo loaded (GitHub issue 1, 28 Dec 2026)
+std::string GameCodeConfig(const std::vector<uint8_t>& xbe) {
+    auto u32 = [&](size_t at) {
+        uint32_t v = 0;
+        if (at + 4 <= xbe.size()) std::memcpy(&v, xbe.data() + at, 4);
+        return v;
+    };
+    constexpr std::string_view kName = ".xlitem";
+    uint32_t base = u32(0x104), count = std::min(u32(0x11C), 256u), headers = u32(0x120) - base;
+    for (uint32_t i = 0; i < count; i++) {
+        size_t name = u32(size_t(headers) + i * 0x38 + 0x14) - base;
+        if (name + kName.size() < xbe.size() && !std::memcmp(xbe.data() + name, kName.data(), kName.size()) &&
+            !xbe[name + kName.size()])
+            return "game.toml";
+    }
+    return "game_base.toml";
+}
 // XL's Xtreme mode (XL content on and XTREME chosen): XL's stages
 bool XlXtreme() { return g_xl && g_xtreme; }
 // the German pack's XL files served (its xl\text.ovl made for this overlay): its challenges.bin may point there

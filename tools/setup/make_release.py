@@ -133,7 +133,8 @@ def main(out, make_zip=False, build=None):
     os.makedirs(os.path.join(out, 'assets'))
     shutil.copy2(os.path.join(BUILD, 'DW3.exe'), out)
     shutil.copytree(os.path.join(BUILD, 'compiler'), os.path.join(out, 'compiler'),
-                    ignore=shutil.ignore_patterns('work', '*.pdb', 'DW3.config', 'accepted_xbe.txt'))
+                    ignore=shutil.ignore_patterns('work', '*.pdb', 'DW3.config', 'accepted_xbe.txt',
+                                                  'dw3_sign.toml'))   # (not for building the game)
     for f in ('game.toml', 'game_base.toml'):
         without_comments(os.path.join(out, 'compiler', 'config', f))
     # the runtime DLLs beside the exe and beside xbe_recomp.exe (Windows looks beside the exe it starts)

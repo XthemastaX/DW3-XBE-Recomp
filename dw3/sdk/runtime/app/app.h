@@ -120,6 +120,9 @@ struct GameInfo {
     // the game code did not build with them (log: the end of logs\compile.log, empty when the compiler folder is
     // gone): the game takes the bad ones out, then code_hooks is asked again
     void (*code_hooks_failed)(const std::string& log);
+    // the config in compiler\config that belongs to this xbe, for a game with more than one, asked when no <exe>.config
+    // there names it (gone with a deleted compiler folder). Empty or null: the first that names the xbe's file
+    std::string (*code_config)(const std::vector<uint8_t>& xbe);
 };
 extern const GameInfo kGame;
 

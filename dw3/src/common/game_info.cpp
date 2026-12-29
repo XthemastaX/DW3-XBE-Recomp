@@ -84,4 +84,5 @@ const app::GameInfo app::kGame = {
     .menu_keys = nullptr,                 // the SDK's menu keys (arrows and wheel, left click / Space, Esc Back)
     .code_hooks = dw3::CodeModHooks,      // the player's code mods: hooks the start-up build puts in
     .code_hooks_failed = dw3::CodeModHooksFailed,
+    .code_config = dw3::GameCodeConfig,   // which of compiler\config's two the start-up build takes when Setup's note is gone
 };

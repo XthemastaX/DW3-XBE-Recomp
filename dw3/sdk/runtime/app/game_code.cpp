@@ -21,6 +21,7 @@
 #include <toml++/toml.hpp>
 
 #include "app/app.h"
+#include "app/program_names.h"
 #include "core/input.h"
 #include "core/log.h"
 #include "hook_exports.h"
@@ -42,6 +43,7 @@ struct Image {
     std::wstring exe;
     std::string xbe;
     fs::path config;
+    fs::path own;  // the game's own config, which config adds the code mods' hooks to
 };
 
 // as CMakePresets.json and CMakeLists.txt compile it for build.bat
@@ -92,9 +94,10 @@ fs::path CompilerDir() { return ExeDir() / "compiler"; }
 
 // the config in compiler\config this image is built from. The build names it in <exe>.config (cmake/XbeRecomp.cmake):
 // other configs there can name the same xbe (xbe_symbols' game.generated.toml, a template), and picking one of those
-// built a DLL without the game's [functions] and [[hook]]s, which crashed while loading. Without that file: the
+// built a DLL without the game's [functions] and [[hook]]s, which crashed while loading. Without that file (a release's
+// zip has none, and "Delete the compiler files" takes the player's): what the game says of its xbe (data), else the
 // config whose [xbe] path is this xbe (an included one has no path), never a generated or template one.
-fs::path ConfigFor(const std::string& xbe, const std::wstring& exe) {
+fs::path ConfigFor(const std::string& xbe, const std::wstring& exe, const std::vector<uint8_t>& data) {
     std::error_code ec;
     fs::path dir = CompilerDir() / "config";
     std::ifstream named(dir / (exe + L".config"));
@@ -102,6 +105,10 @@ fs::path ConfigFor(const std::string& xbe, const std::wstring& exe) {
     if (named && std::getline(named, line)) {
         while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
         if (!line.empty() && fs::exists(dir / line, ec)) return dir / line;
+    }
+    if (kGame.code_config && xbe == IMAGE_XBE) {
+        std::string name = kGame.code_config(data);
+        if (!name.empty()) return fs::exists(dir / name, ec) ? dir / name : fs::path();  // none: Blocker says so
     }
     for (auto& e : fs::directory_iterator(dir, ec)) {
         std::string name = e.path().filename().string();
@@ -131,12 +138,13 @@ fs::path WithHooks(const fs::path& config) {
     }
 }
 
-std::vector<Image> Images() {
+std::vector<Image> Images(const GameFiles& game) {
     std::vector<Image> images;
     for (auto& [xbe, exe] : kGame.images) {
         std::string name = exe;
         std::wstring wide(name.begin(), name.end());
-        images.push_back({wide, xbe, ConfigFor(xbe, wide)});
+        fs::path own = ConfigFor(xbe, wide, game.xbe);
+        images.push_back({wide, xbe, own, own});
         if (!g_hooks.empty() && !images.back().config.empty() && images.back().xbe == IMAGE_XBE)
             images.back().config = WithHooks(images.back().config);
     }
@@ -204,13 +212,62 @@ void WriteHooksBuilt(const Image& image) {
     else std::ofstream(HooksFile(image)) << hash << "\n" << DllIdentity(image) << "\n";
 }
 
+// <exe>.dll.built beside the DLL: the executable and the xbe it was built for, by their contents, and the DLL it says so
+// of. The stamp in the compiler folder goes with "Delete the compiler files", this one stays
+fs::path BuiltFile(const Image& image) { return ExeDir() / (image.exe + L".dll.built"); }
+
+std::string BuiltFor(const Target& target) {
+    return Sha1(FileBytes(ExeDir() / (target.image->exe + L".exe"))) + " " + Sha1(target.xbe);
+}
+
+// the DLL's names are all in the executable: one from another release can lack a hook since renamed or gone, and
+// Windows then refuses to load it ("entry point not found")
+bool Fits(const Image& image) {
+    std::string exe = fs::path(image.exe + L".exe").string();
+    ProgramFile dll(FileBytes(CodeDll(image))), program(FileBytes(ExeDir() / exe));
+    if (!program.Ok()) return true;  // not to be judged here
+    Names offered = program.Exports(), needed = dll.Imports(exe);
+    size_t missing = 0;
+    for (const std::string& name : needed) missing += !offered.contains(name);
+    if (!needed.empty() && !missing) return true;
+    if (needed.empty()) LOGR("Game code: %ls.dll is damaged, it is built again", image.exe.c_str());  // cut short, say
+    else LOGR("Game code: %ls.dll is another release's (%zu names missing), it is built again", image.exe.c_str(), missing);
+    return false;
+}
+
+// the hooks of the game's own config are all in the DLL (the code mods' are HooksBuilt's to say). For a DLL without a
+// stamp, where only the files' dates speak for it, and a game with configs of its own (GameInfo::code_config)
+bool HasHooks(const Image& image) {
+    if (!kGame.code_config || image.own.empty()) return true;
+    Names names = ProgramFile(FileBytes(CodeDll(image))).Imports(fs::path(image.exe + L".exe").string());
+    try {
+        toml::table t = toml::parse_file(image.own.string());
+        const toml::array* hooks = t["hook"].as_array();
+        for (size_t i = 0; hooks && i < hooks->size(); i++) {
+            const toml::table* hook = hooks->get(i)->as_table();
+            std::string call = hook ? "?" + (*hook)["call"].value_or(std::string()) + "@@" : std::string();
+            if (call.size() <= 3) continue;
+            auto at = names.lower_bound(call);
+            if (at != names.end() && at->starts_with(call)) continue;
+            LOGR("Game code: %ls.dll was built without some of the game's hooks, it is built again", image.exe.c_str());
+            return false;
+        }
+    } catch (const toml::parse_error&) {
+    }
+    return true;
+}
+
 // build.bat's DLL has no stamp: it is current when newer than the executable it was linked against
 bool SameGame(const Target& target) {
     std::error_code ec;
     fs::file_time_type built = fs::last_write_time(CodeDll(*target.image), ec);
-    if (ec) return false;
+    if (ec || !Fits(*target.image)) return false;
+    std::string made_for, dll;
+    std::ifstream beside(BuiltFile(*target.image));
+    if (std::getline(beside, made_for) && std::getline(beside, dll) && dll == DllIdentity(*target.image))
+        return made_for == BuiltFor(target);
     std::ifstream f(StampFile(*target.image));
-    if (!f) return built > fs::last_write_time(ExeDir() / (target.image->exe + L".exe"), ec);
+    if (!f) return built > fs::last_write_time(ExeDir() / (target.image->exe + L".exe"), ec) && HasHooks(*target.image);
     std::string line;
     return std::getline(f, line) && line == target.stamp;
 }
@@ -464,6 +521,7 @@ bool Link(const Target& target, Processes& run) {
         return RecordFailure(L"Linking " + dll + L" failed." + hint);
     }
     std::ofstream(StampFile(image)) << target.stamp << "\n";
+    std::ofstream(BuiltFile(image)) << BuiltFor(target) << "\n" << DllIdentity(image) << "\n";
     WriteHooksBuilt(image);
     return true;
 }
@@ -480,6 +538,18 @@ bool Build(std::vector<Target>& targets) {
     return true;
 }
 
+// the compiler folder is this executable's: its import library lists the same names. With only <exe>.exe copied over an
+// older release the folder still makes the older DLL. More names in the executable than in the library (hooks the folder
+// knows nothing of) counts for a game with configs of its own (GameInfo::code_config)
+bool CompilerFits(const Image& image) {
+    std::optional<Names> library = LibraryNames(CompilerDir() / (image.exe + L".lib"));
+    ProgramFile program(FileBytes(ExeDir() / (image.exe + L".exe")));
+    if (!library || library->empty() || !program.Ok()) return true;  // not to be judged here
+    Names offered = program.Exports();
+    if (kGame.code_config) return *library == offered;
+    return std::includes(offered.begin(), offered.end(), library->begin(), library->end());
+}
+
 // what stops a build before it starts, for the player to fix; empty when nothing does
 std::wstring Blocker(const std::vector<Target>& targets) {
     for (const wchar_t* tool : {L"clang.exe", L"lld-link.exe", L"xbe_recomp.exe"}) {
@@ -490,6 +560,8 @@ std::wstring Blocker(const std::vector<Target>& targets) {
     for (const Target& target : targets) {
         if (target.image->config.empty())
             return L"The compiler folder is missing files. Extract the whole release again, then start the game.";
+        if (!CompilerFits(*target.image))
+            return L"The compiler folder is from another version of the game. Extract the whole release over the game's folder, not only the .exe, then start the game.";
         std::error_code ec;
         fs::create_directories(WorkDir(*target.image), ec);
         if (ec)
@@ -833,7 +905,7 @@ bool BuildStale(const GameFiles& game) {
     for (int attempt = 0;; attempt++) {
         std::string before = g_hooks;
         g_hooks = kGame.code_hooks ? kGame.code_hooks(game.xbe) : std::string();
-        std::vector<Image> images = Images();
+        std::vector<Image> images = Images(game);
         std::vector<Target> stale = StaleTargets(game, images);
         if (stale.empty()) return true;
         std::error_code ec;
@@ -863,7 +935,7 @@ bool PrepareGameCode(const GameFiles& game) {
     HANDLE lock = CreateMutexW(nullptr, FALSE, mutex_name.c_str());
     WaitForSingleObject(lock, INFINITE);
     bool built = BuildStale(game);
-    std::vector<Image> images = Images();
+    std::vector<Image> images = Images(game);
     ReleaseMutex(lock);
     CloseHandle(lock);
     if (!built) return false;

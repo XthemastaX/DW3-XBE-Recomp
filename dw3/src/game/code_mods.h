@@ -13,6 +13,7 @@ void CodeModsInit();                                   // GameInfo::init: finds 
 bool IsCodeMod(const std::filesystem::path& dir);      // it has a script or patches
 std::string CodeModHooks(const std::vector<uint8_t>& xbe);   // GameInfo::code_hooks: their hooks and code for the recompiler
 void CodeModHooksFailed(const std::string& log);       // GameInfo::code_hooks_failed: takes the bad ones out
+std::string GameCodeConfig(const std::vector<uint8_t>& xbe);   // GameInfo::code_config (src/game/xl_mode.cpp)
 void CodeModsLoaded();                                 // image in memory, before the game runs (xl_mode.cpp XlLoaded)
 void CodeModsFrame(X86Context& ctx);                   // each picture of the game (taller_view.cpp Dw3TallerSwap)
 void CodeModsBattleFrame();                            // each frame of a battle's loop (soft_reset.cpp Dw3BattleMerge)
