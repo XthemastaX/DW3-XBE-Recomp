@@ -40,6 +40,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <utility>
 #include <vector>
 
 #include "app/app.h"
@@ -47,6 +48,7 @@ namespace dw3 {
 std::filesystem::path XlRunanFile(const char* name);   // src/game/lang_german.cpp
 }
 #include "core/log.h"
+#include "game/own_pictures.h"
 #include "game/xl_bodyguards.h"
 #include "kernel/kernel.h"
 #include "kernel/memory.h"
@@ -617,7 +619,7 @@ void Dw3XlWarriorPicked(X86Context& ctx, uint8_t* base) {
     uint32_t c1 = R32(ctx.esp + 8);
     if (c1 >= kNone) return;
     g_pick.officer = uint8_t(c1);
-    g_pick.alt = uint8_t(R32(kCostume + 4) & 3);   // 0, 1 alternate colour, 2 Tactics (src/game/xl_costume_select.cpp)
+    g_pick.alt = uint8_t(R32(kCostume + 4) & 7);   // 0, 1 alternate colour, 2 to 4 special (src/game/xl_costume_select.cpp)
     W32(ctx.esp + 8, kNone);
     W32(kCostume + 4, 0);
 }
@@ -738,18 +740,15 @@ void Dw3XlWarriorContinue(X86Context& ctx, uint8_t* base) {
 namespace {
 constexpr uint32_t kHud = 0x542998, kHudSize = 0x25E0, kHudState = 0x25A0;   // per player; state +0x10 max, +0x14 cur
 constexpr uint32_t kLists = 0x456BC0, kBuffer = 0x5982A0;
-// texture memory past the combo counter's and the BH icon's: under 16384, as a picture is looked up by 14 bits (0xEBA50),
-// and a palette id under 0x298 (0xD88D0), one no screen uses
-constexpr uint32_t kLightPlace = 16190, kLightId = 0x288;
-static_assert(kLightPlace < 0x4000 && kLightId < 0x298);
 uint32_t g_cue[2] = {};   // the players'
 struct Light {
     bool tried = false;
-    uint32_t file = 0, next = 0, low = 0, tex[2] = {}, made_for = 0;
+    std::vector<uint8_t> file;
+    uint32_t low = 0, tex[2] = {};   // tex: the kept picture's register (src/game/own_pictures.cpp)
 } g_light;
 
-// the lightning's texture (made again each battle: texture memory is the battle's) and its packets' low memory
-bool LightReady(X86Context& ctx) {
+// the lightning's picture and its packets' low memory
+bool LightReady() {
     if (!g_light.tried) {
         g_light.tried = true;
         std::ifstream f(dw3::XlRunanFile("gauge_lightning.tm2"), std::ios::binary);
@@ -761,24 +760,11 @@ bool LightReady(X86Context& ctx) {
             return false;
         }
         g_light.low = base;
-        g_light.file = mem::AllocSystem(uint32_t(d.size() + 15) & ~15u, 64);
-        g_light.next = mem::AllocSystem(16, 16);
-        if (g_light.file) std::memcpy(::kernel::HostPtr(g_light.file), d.data(), d.size());
+        g_light.file = std::move(d);
     }
-    if (!g_light.file || !g_light.low) return false;
-    uint32_t unit = R32(kP1Unit);
-    if (g_light.made_for != unit) {
-        uint64_t t = ::kernel::CallGuest64(ctx, 0xD8B50, {g_light.file, kLightPlace, g_light.next, kLightId, 1});
-        g_light.tex[0] = uint32_t(t), g_light.tex[1] = (uint32_t(t >> 32) & 0x1FFFFFFF) | (2u << 29);
-        g_light.made_for = unit;
-    }
-    return true;
+    return g_light.low && dw3::KeepPicture(dw3::OwnPicture::GaugeLightning, 0, g_light.file, g_light.tex);
 }
 }  // namespace
-namespace dw3 {
-// the pause menu closed: the gauge lightning made again (as the combo display's, src/game/xl_combo.cpp)
-void XlLightTextureStale() { g_light.made_for = 0; }
-}  // namespace dw3
 
 // [[hook]] at 0xB16DB in the HUD's update (0xB1610; ecx = player p's state 0x544F38 + p * 0x25E0, its frames-full
 // counter just counted): XL's cue counter (XL 0x1CF6F4), a player with the warrior
@@ -818,7 +804,7 @@ void Dw3XlWarriorCueColour(X86Context& ctx, uint8_t* base) {
 void Dw3XlWarriorCueLight(X86Context& ctx, uint8_t* base) {
     (void)base;
     uint32_t block = R32(ctx.esp + 0x28), p = (block - kHud) / kHudSize;   // [esp + 0x10] under the send's 6 args
-    if (p != 0 || g_two || g_cue[0] < 0x14 || g_cue[0] > 0x27 || !LightReady(ctx)) return;
+    if (p != 0 || g_two || g_cue[0] < 0x14 || g_cue[0] > 0x27 || !LightReady()) return;
     int max = int(R32(block + kHudState + 0x10));
     int w = (int(g_cue[0]) - 14) * max;   // 1/16 pixels
     int x0 = (0x54 << 4) + max * 8 - w / 2, x1 = x0 + w;
@@ -905,6 +891,7 @@ bool Dw3XlWarriorQuoteClip(X86Context& ctx, uint8_t* base) {
     return true;
 }
 
+namespace dw3 { uint32_t DongBaiLastWords(uint32_t c); }
 // [[hook]] at 0xC48C4 in the message shown (0xC4890; esi = it): the warrior's quote plays its clip (on_true 0xC48CA),
 // where the Xbox plays none for an officer's
 bool Dw3XlWarriorQuotePlay(X86Context& ctx, uint8_t* base) {
@@ -912,6 +899,7 @@ bool Dw3XlWarriorQuotePlay(X86Context& ctx, uint8_t* base) {
     return Quote(R32(ctx.esi), R32(ctx.esi + 8));
 }
 
+namespace dw3 { uint32_t LingQiLastWords(uint32_t c); }
 // [[hook]] at 0xD6137 in the message text (0xD60E0; ebx = the id, eax = its format, [ebp + 0x14] = a3): the warrior's
 // quote is XL's last words (no name in them: the name argument goes unused, as XL)
 void Dw3XlWarriorQuoteText(X86Context& ctx, uint8_t* base) {
@@ -923,6 +911,8 @@ void Dw3XlWarriorQuoteText(X86Context& ctx, uint8_t* base) {
     if (!buf) return;
     std::memcpy(::kernel::HostPtr(buf), q, std::strlen(q) + 1);
     ctx.eax = buf;
+    if (const uint32_t hers = dw3::LingQiLastWords(a3)) ctx.eax = hers;   // (src/game/lingqi.cpp: with her clip)
+    if (const uint32_t hers = dw3::DongBaiLastWords(a3)) ctx.eax = hers;   // (src/game/dongbai.cpp: with her clip)
 }
 
 // [[hook]] at 0xD61D7 in the message text (ids below 0x26; ebx = the id, edx = its format): in a warrior battle message

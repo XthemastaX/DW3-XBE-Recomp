@@ -403,6 +403,22 @@ void ModsUi() {
     if (!open) g_mods_open = false;
 }
 
+// The labels drawn over the game (the frame rate): Arial Bold, as the sharp text's
+// Arial (sharp_text.cpp), made at several sizes so that each is shown close to its own. The menus keep ImGui's own font,
+// and so do the labels without Windows' font.
+struct LabelSize {
+    float size;
+    ImFont* font;
+};
+LabelSize g_label_fonts[] = {{16, nullptr}, {20, nullptr}, {26, nullptr}, {32, nullptr}, {40, nullptr}, {52, nullptr}, {68, nullptr}, {90, nullptr}};
+
+ImFont* LabelFont(float size) {
+    for (const LabelSize& l : g_label_fonts)
+        if (l.font && l.size >= size * 0.97f) return l.font;
+    ImFont* last = std::end(g_label_fonts)[-1].font;
+    return last ? last : ImGui::GetFont();
+}
+
 // F4: the frame rate in the top left corner, above the enemy's life bar: the pictures the screen gets and, with High
 // refresh rate, the game's own frames
 void FpsUi(double game) {
@@ -431,8 +447,24 @@ void FpsUi(double game) {
     const ImVec2 at(h * 0.008f, h * 0.005f);
     ImDrawList* d = ImGui::GetForegroundDrawList();
     for (int k = 0; k < 4; k++)   // a dark edge, to be read over anything
-        d->AddText(ImGui::GetFont(), size, ImVec2(at.x + (k & 1 ? edge : -edge), at.y + (k & 2 ? edge : -edge)), IM_COL32(0, 0, 0, 200), text);
-    d->AddText(ImGui::GetFont(), size, at, IM_COL32(255, 255, 255, 255), text);
+        d->AddText(LabelFont(size), size, ImVec2(at.x + (k & 1 ? edge : -edge), at.y + (k & 2 ? edge : -edge)), IM_COL32(0, 0, 0, 200), text);
+    d->AddText(LabelFont(size), size, at, IM_COL32(255, 255, 255, 255), text);
+}
+
+void LabelFontsLoad() {
+    char path[MAX_PATH];
+    const UINT n = GetWindowsDirectoryA(path, MAX_PATH);
+    ImFontAtlas* fonts = ImGui::GetIO().Fonts;
+    fonts->AddFontDefault();   // the menus'
+    if (!n || n > MAX_PATH - 32) return;
+    std::strcat(path, "\\Fonts\\arialbd.ttf");
+    if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) {
+        LOGW("labels: no %s, ImGui's own font", path);
+        return;
+    }
+    ImFontConfig c;
+    c.OversampleH = 2;
+    for (LabelSize& l : g_label_fonts) l.font = fonts->AddFontFromFileTTF(path, l.size, &c);
 }
 
 void SettingsUi(double fps) {
@@ -535,6 +567,19 @@ void SettingsUi(double fps) {
             ImGui::SetTooltip("16:9 widescreen: the battle HUD's left and right pieces sit at the screen's edges\n"
                               "instead of keeping the 4:3 layout in the middle. Dialogue and banners stay centred.");
     }
+    const char* heights[] = {"Original", "Fill", "Fill, keep shape"};
+    int menus = int(std::min<uint32_t>(MenuHeight(), kMenusKeepShape));
+    if (ImGui::Combo("Menu height", &menus, heights, 3)) {
+        MenuHeight() = uint32_t(menus);
+        save = true;
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("The console's menus use 448 of the screen's 480 lines and leave a black bar below.\n"
+                          "Original: as on the console, with the bar.\n"
+                          "Fill: 7%% taller, down to the bottom.\n"
+                          "Fill, keep shape: 7%% wider too, so nothing is stretched. Needs the 16:9 widescreen\n"
+                          "aspect ratio; with the others it is the same as Fill.\n"
+                          "By Duwang.");
     if (ImGui::Checkbox("VSync", &s.vsync)) save = true;
 
     ImGui::SeparatorText("Controls");

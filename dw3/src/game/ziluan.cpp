@@ -924,10 +924,14 @@ void ZiluanCpuBank(X86Context& ctx) {
 
 }  // namespace dw3
 
-// [[hook]] at 0x601A5: a scene paragraph's text just stored at [0x3C0568] (eax): Cao Cao's line gets Ziluan's
+namespace dw3 { void DongBaiSceneText(uint32_t caller); }   // src/game/dongbai.cpp
+namespace dw3 { void LingQiSceneText(uint32_t caller); }   // src/game/lingqi.cpp
+// [[hook]] at 0x601A5: a scene paragraph's text just stored at [0x3C0568] (eax): Cao Cao's line gets Ziluan's, a quote Lu Ling Qi's
 void Dw3ZiluanSceneText(X86Context& ctx, uint8_t* base) {
     (void)base;
     dw3::ZiluanSceneText(ctx.eax);
+    dw3::LingQiSceneText(R32(ctx.ebp + 4));
+    dw3::DongBaiSceneText(::kernel::R32(ctx.ebp + 4));   // a quote of Dong Zhuo's: Dong Bai's
 }
 // [[hook]] at 0xD6348: an officer's message in the Japanese slot's text: ecx its speaker's name number, eax the line
 void Dw3ZiluanOfficerTextJp(X86Context& ctx, uint8_t* base) {

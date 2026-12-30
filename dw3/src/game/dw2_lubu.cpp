@@ -36,6 +36,7 @@ uint32_t XlArchiveAppend(const std::vector<uint8_t>& data);   // src/game/xl_mod
 void CostumeMirrorStart(uint32_t type, int player, const uint32_t* files, const uint32_t* at, const uint32_t* size,
                         int n, const std::vector<uint8_t>* ini);   // src/game/wo2_nuwa.cpp
 bool XlTacticsStockSkeleton(uint32_t& file, uint32_t& at, uint32_t& size);   // src/game/xl_costume.cpp
+bool LingQiStockFile(uint32_t c, bool face, uint32_t& file, uint32_t& at, uint32_t& size);   // src/game/lingqi.cpp
 }
 
 namespace {
@@ -156,12 +157,14 @@ void Dw2LuBuBattle(bool on) {
             // model and texture only: the type's motion bank and action table are loaded and resolved together per
             // type (0x44BA0 -> 0x44330), not in the slot passes the mirror swaps for; the costume's action table with
             // DW3's 186-clip bank would point rows past its end. So both Lu Bus move as DW3's in a mirror match.
-            uint32_t files[4] = {m1, m2 != m1 ? m2 : 0u, t1, 0};
-            uint32_t at[4] = {g_pack.at_model, g_pack.at_model, g_pack.at_tex, 0};
-            uint32_t size[4] = {uint32_t(g_pack.model.size()), uint32_t(g_pack.model.size()),
-                                uint32_t(g_pack.tex.size()), 0};
+            uint32_t files[5] = {m1, m2 != m1 ? m2 : 0u, t1, 0, 0};
+            uint32_t at[5] = {g_pack.at_model, g_pack.at_model, g_pack.at_tex, 0, 0};
+            uint32_t size[5] = {uint32_t(g_pack.model.size()), uint32_t(g_pack.model.size()),
+                                uint32_t(g_pack.tex.size()), 0, 0};
             XlTacticsStockSkeleton(files[3], at[3], size[3]);   // (beside the Tactics Lu Bu only)
-            CostumeMirrorStart(kLuBu, dw2, files, at, size, 4, nullptr);   // his skeleton is the stock one
+            LingQiStockFile(kLuBu, false, files[3], at[3], size[3]);   // (beside Lu Ling Qi: his skeleton and face motion)
+            LingQiStockFile(kLuBu, true, files[4], at[4], size[4]);
+            CostumeMirrorStart(kLuBu, dw2, files, at, size, 5, nullptr);   // his skeleton is the stock one
             LOGI("dw2 lu bu: mirror match, player %d wears DW2, player %d DW3", dw2 + 1, other + 1);
         } else {
             g_swaps.clear();

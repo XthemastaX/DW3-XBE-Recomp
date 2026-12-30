@@ -3385,7 +3385,7 @@ constexpr int kPcHeadW = 224, kPcLabelY = 32, kPcLabelH = 20, kPcLabels = 33, kP
 constexpr int kPcWordY = kPcLabelY + kPcLabelH * kPcLabels;
 constexpr int kKeysHeadY = kPcWordY + kPcWordH * 12;   // the CONTROLS page's heading, the sheet's last 32 rows
 // each label's own columns in its strip (its pixels: PcExtents, as the sheet loads)
-struct PcSpan { int x = 0, w = 192; } g_pc_span[kPcLabels];
+struct PcSpan { int x = 0, w = 192; } g_pc_span[kPcLabels + 1];
 constexpr int kPcRowLabel = 20;   // PC OPTIONS
 constexpr int kPcHighLabel = 22;      // HIGH REFRESH
 constexpr int kPcShadowLabel = 23;    // SHADOWS
@@ -3393,10 +3393,13 @@ constexpr int kPcQualityLabel = 24;   // SHADOW QUALITY
 // CONTROLS (its row), its page's rows, the columns' titles, DEFAULT
 constexpr int kPcKeysLabel = 25, kKeysForLabel = 26, kKeysSpeedLabel = 27, kKeysInvertLabel = 28, kKeysActionLabel = 29,
               kKeysDefaultLabel = 32;
+// MENU HEIGHT: over the first of the value words, which nothing draws any more; a sheet with it has 4 clear rows more at its
+// end (an older one: the words in the game's font)
+constexpr int kPcMenusLabel = 33, kPcLabelsAll = 34;
 constexpr int kPcWarriorLabel = 21;   // WARRIOR ITEMS (the labels after PC OPTIONS: the rows' ids past kPLady)
 enum PcId { kPAspect, kPGauge, kPVsync, kPStick, kPBowAim, kPSoftReset, kPIcons, kPCpuVoices, kPBodyguards, kPTopDiff,
             kPCredits, kPDesc, kPGrid, kPNotices, kPGrowth, kPMembers, kPFree, kPMusou, kPShiHuan, kPLady, kPWarrior, kPHigh,
-            kPShadows, kPQuality, kPKeys, kPCount };
+            kPShadows, kPQuality, kPKeys, kPMenus, kPCount };
 struct PcItem {
     int n;            // values
     const char* words[4];   // their words (On / Off: the Options' own ON / OFF pictures)
@@ -3428,9 +3431,10 @@ constexpr PcItem kPcItems[kPCount] = {
     {4, {"None", "Characters", "Objects", "All"}, "Real shadows in battles. Objects: trees and buildings"},
     {3, {"Low", "Normal", "High"}, "How fine the shadows are. Low: for slower PCs"},
     {1, {"Change keys"}, "Keyboard and mouse: choose the key for each action"},   // (opens a page: RunKeys)
+    {3, {"Original", "Fill", "Fill, keep shape"}, "Fill: menus without the black bar. Keep shape: wider too, in 16:9 WIDE"},
 };
 // a row's label on the sheet: the ids up to kPLady in LABELS' order, then the ones added after PC OPTIONS
-int PcLabel(int id) { return id == kPWarrior ? kPcWarriorLabel : id == kPHigh ? kPcHighLabel : id == kPShadows ? kPcShadowLabel : id == kPQuality ? kPcQualityLabel : id == kPKeys ? kPcKeysLabel : id; }
+int PcLabel(int id) { return id == kPWarrior ? kPcWarriorLabel : id == kPHigh ? kPcHighLabel : id == kPShadows ? kPcShadowLabel : id == kPQuality ? kPcQualityLabel : id == kPKeys ? kPcKeysLabel : id == kPMenus ? kPcMenusLabel : id; }
 
 int PcGet(int id) {
     switch (id) {
@@ -3458,6 +3462,7 @@ int PcGet(int id) {
     case kPHigh: return dw3::HighRefresh() ? 0 : 1;
     case kPShadows: return int(std::min<uint32_t>(dw3::DynamicShadows(), dw3::kShadowsAll));
     case kPQuality: return int(std::min<uint32_t>(dw3::ShadowQuality(), dw3::kShadowsHigh));
+    case kPMenus: return int(std::min<uint32_t>(dw3::MenuHeight(), dw3::kMenusKeepShape));
     default: return 0;
     }
 }
@@ -3488,6 +3493,7 @@ void PcSet(int id, int v) {
     case kPHigh: dw3::HighRefresh() = on, dw3::HighRefreshApply(); break;
     case kPShadows: dw3::DynamicShadows() = uint32_t(v); break;
     case kPQuality: dw3::ShadowQuality() = uint32_t(v); break;
+    case kPMenus: dw3::MenuHeight() = uint32_t(v); break;
     default: break;
     }
 }
@@ -3499,9 +3505,10 @@ bool PcEnabled(int id) {
 }
 
 bool KeysOn();
+bool MenusLabelOn();
 void PcExtents() {   // (a 256-wide 4-bit TIM2, its pixels at 64; a strip's first pixel is a clear one)
     const uint8_t* px = static_cast<const uint8_t*>(::kernel::HostPtr(g.pc)) + 64;
-    for (int k = 0; k < (KeysOn() ? kPcLabels : kPcKeysLabel); k++) {
+    for (int k = 0; k < (MenusLabelOn() ? kPcLabelsAll : KeysOn() ? kPcLabels : kPcKeysLabel); k++) {
         int x0 = 192, x1 = -1;
         const uint8_t* rows = px + size_t(kPcLabelY + kPcLabelH * k) * 128;
         const int clear = rows[0] & 15;
@@ -3515,6 +3522,7 @@ void PcExtents() {   // (a 256-wide 4-bit TIM2, its pixels at 64; a strip's firs
 }
 bool PcOn() { return Load() && g.pc != 0; }
 bool KeysOn() { return PcOn() && R16(g.pc + 0x26) >= kKeysHeadY + 32; }   // (an older sheet has no CONTROLS)
+bool MenusLabelOn() { return PcOn() && R16(g.pc + 0x26) >= kKeysHeadY + 36; }
 uint64_t PcTex(int pal) { return g.pc_tex + (uint64_t(pal) << 37); }
 
 // ---- the Settings row ----
@@ -3706,6 +3714,7 @@ void RunPc(X86Context& ctx) {
     if (KeysOn()) g_pc.rows.push_back(kPKeys);
     for (int id = 0; id < kPWarrior; id++) {
         if (id < kPBodyguards || dw3::XlInstalled()) g_pc.rows.push_back(id);
+        if (id == kPGauge) g_pc.rows.push_back(kPMenus);
         if (id == (dw3::XlInstalled() ? kPBodyguards : kPBodyguards - 1)) g_pc.rows.push_back(kPWarrior);
     }
     g_pc.cur = g_pc.top = 0, g_pc.help_shown = -1;
@@ -3802,6 +3811,11 @@ constexpr uint8_t kChosen[3] = {0x72, 0x6C, 0x10}, kOther[3] = {0x60, 0x60, 0x60
 void PcBar(Pk& k, int label, int y, int arc, bool hl) {
     PcWide(k, OptionsTex(9), 32, 272, 288, y, 188);
     if (hl) PcWide(k, OptionsTex(5), 34, 0, 320, y, 185);   // (0x1B9's)
+    if (label == kPcMenusLabel && !MenusLabelOn()) {
+        static constexpr uint8_t kLabel[3] = {0x74, 0x74, 0x74};
+        PcText(k, "Menu Height", (arc + kPcRight - k.Width("Menu Height", 0x280, 13)) / 2, y + 8, 13, 20, kLabel, 0x80);
+        return;
+    }
     const PcSpan& sp = g_pc_span[label];
     const int room = kPcRight - arc - 16, w = std::min(sp.w, room);
     k.Sprite(PcTex(0), 38, sp.x, kPcLabelY + kPcLabelH * label, sp.w, kPcLabelH, (arc + kPcRight - w) / 2, y + 8, w,

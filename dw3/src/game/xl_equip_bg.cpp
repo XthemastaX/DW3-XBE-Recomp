@@ -136,6 +136,7 @@ namespace dw3 { int EquipPagePlayer() { return g_player; } }   // (src/game/huta
 void Dw3XlEquipBgPlayer(X86Context& ctx, uint8_t* base) {
     (void)base;
     g_player = int(ctx.edi & 1);
+    xb::SyncSquad(g_player);   // (on Preparation only: the count shown is the battle's)
 }
 
 // [[hook]] at 0x2C470, the Equipment / Personal draw (0x2BAD0) with its BODYGUARDS header placed, before the Xbox's

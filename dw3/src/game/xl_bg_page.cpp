@@ -522,10 +522,9 @@ void MenuFrame(X86Context& ctx) {
 // items tab (outside the grid) takes the item off. Above the detail panel, XL's comparison bars: the unit's life,
 // musou, attack and defense with the selection against without it.
 // Pictures: XL's (LINKDAT2 2042 weapons, 2043 items; tools\xl\make_bg_equip.py): small ones for the grid and the
-// headers from one atlas (bg_equip.tm2, converted at the page's entry at the combo HUD's place and palette id, which
-// a battle makes again), the detail panel's 1:1 one converted as the selection changes (bg_equip_pics.bin) at the
+// headers from one atlas (bg_equip.tm2, converted at the page's entry), the detail panel's 1:1 one converted as the selection changes (bg_equip_pics.bin) at the
 // labels' place and id (the labels are made again on the way back to the Bodyguards page).
-constexpr uint32_t kAtlasPlace = 16000, kAtlasId = 0x290;   // xl_combo.cpp's first place and id (battles only)
+constexpr uint32_t kAtlasPlace = 16000, kAtlasId = 0x290;
 constexpr int kWeaponPic[2] = {64, 42}, kItemPic[2] = {42, 38};   // make_bg_equip.py's atlas cells
 // with 日本語, a Japanese name's width at the 16-pixel glyphs it is drawn in (a cell a character); -1 otherwise (the
 // wrap test 0x7EBE0 measures it in the last box's cell, 24: five kanji "wrapped", drawn small: the user 30 Nov)
@@ -1292,6 +1291,7 @@ uint32_t RunPage(X86Context& ctx, int p) {
         MenuFrame(ctx);
     }
     xb::Store(p);   // XL 0x15A030 on the way out
+    xb::SyncSquad(p);
     g_page.edit = false;
     LOGI("bodyguards: XL's page closed (player %d, unit %u, %d bodyguards)", p, pl[0x70], pl[0x6A] - 1);
     return result;
@@ -1718,8 +1718,9 @@ bool XlBgEquipOpen() { return XlBgPageOn() && g_equip_layout; }
 // with the error sound, as XL.
 bool Dw3XlBgPage(X86Context& ctx, uint8_t* base) {
     (void)base;
-    if (!XlBgPageOn()) return false;
     int p = int(::kernel::R32(ctx.ebp + 8) & 1);
+    xb::SyncSquad(p);   // the system may have been switched in F1 since
+    if (!XlBgPageOn()) return false;
     if (!xb::On()) {
         Sound(ctx, kError);
         ctx.eax = 5;

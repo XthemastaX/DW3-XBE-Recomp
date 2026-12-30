@@ -39,6 +39,8 @@ void SharpNamesLoaded(const uint8_t* file, size_t size);   // src/common/sharp_n
 void HuTaoNameCell(uint8_t* file, size_t size);    // src/game/hutao.cpp: hers into 334
 void KafkaNameCell(uint8_t* file, size_t size);    // src/game/kafka.cpp: hers into 333
 void RaidenNameCell(uint8_t* file, size_t size);   // src/game/raiden.cpp: hers into 332
+void LingQiNameCell(uint8_t* file, size_t size);   // src/game/lingqi.cpp
+void DongBaiNameCell(uint8_t* file, size_t size);   // src/game/dongbai.cpp
 
 namespace {
 constexpr uint32_t kXboxSlots = 2128, kRoom = 26 * 42 * 2;   // the picture's 640 rows: 26 rows of 42 pairs
@@ -276,6 +278,8 @@ void Dw3XlNameUsPlace(X86Context& ctx, uint8_t* base) {
     dw3::HuTaoNameCell(static_cast<uint8_t*>(::kernel::HostPtr(ctx.esi)), 0x40 + 1024 * 640 / 2);
     dw3::KafkaNameCell(static_cast<uint8_t*>(::kernel::HostPtr(ctx.esi)), 0x40 + 1024 * 640 / 2);
     dw3::RaidenNameCell(static_cast<uint8_t*>(::kernel::HostPtr(ctx.esi)), 0x40 + 1024 * 640 / 2);
+    dw3::LingQiNameCell(static_cast<uint8_t*>(::kernel::HostPtr(ctx.esi)), 0x40 + 1024 * 640 / 2);
+    dw3::DongBaiNameCell(static_cast<uint8_t*>(::kernel::HostPtr(ctx.esi)), 0x40 + 1024 * 640 / 2);
     dw3::ZiluanNameCell(static_cast<uint8_t*>(::kernel::HostPtr(ctx.esi)), 0x40 + 1024 * 640 / 2);
     dw3::SharpNamesLoaded(static_cast<const uint8_t*>(::kernel::HostPtr(ctx.esi)), 0x40 + 1024 * 640 / 2 + 2 * 16 * 4);
     if (dw3::g_loaded && dw3::g_tall && ::kernel::R16(0x265D78) == 0x3240) {

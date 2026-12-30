@@ -27,9 +27,6 @@
 #include "xdk/hle.h"
 
 namespace dw3 {
-void XlComboTexturesStale();   // src/game/xl_combo.cpp
-void XlBeastTextureStale();    // src/game/xl_items.cpp
-void XlLightTextureStale();    // src/game/xl_warrior.cpp
 
 namespace {
 
@@ -183,10 +180,6 @@ void Dw3PauseCheck2(X86Context& ctx, uint8_t* base) {
 // the answer is Quit, so the pause menu sets the leave bit itself and the battle goes back to the main menu
 void Dw3PauseMenuChoice(X86Context& ctx, uint8_t* base) {
     (void)base;
-    // the pause's pages reused texture memory the port's battle pictures sit in: made again before their next draw
-    dw3::XlComboTexturesStale();
-    dw3::XlBeastTextureStale();
-    dw3::XlLightTextureStale();
     if (!dw3::g_quit_pause.exchange(false)) return;
     ctx.eax = 1;
     LOGI("soft reset: the pause menu closes as Quit");

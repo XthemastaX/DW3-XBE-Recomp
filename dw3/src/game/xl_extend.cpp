@@ -28,6 +28,8 @@ bool ZiluanClip(uint32_t clip, uint32_t word, uint32_t& out);   // src/game/zilu
 bool HuTaoClip(uint32_t clip, uint32_t word, uint32_t& out);   // src/game/hutao.cpp: hers
 bool KafkaClip(uint32_t clip, uint32_t word, uint32_t& out);   // src/game/kafka.cpp: hers
 bool RaidenClip(uint32_t clip, uint32_t word, uint32_t& out);  // src/game/raiden.cpp: hers
+bool LingQiClip(uint32_t clip, uint32_t word, uint32_t& out);   // src/game/lingqi.cpp
+bool DongBaiClip(uint32_t clip, uint32_t word, uint32_t& out);   // src/game/dongbai.cpp
 }
 
 namespace {
@@ -126,6 +128,8 @@ bool ExtraClip(uint32_t word, uint32_t& out) {
     if (dw3::HuTaoClip(::kernel::R32(kClip), word, out)) return true;   // Hu Tao's (Zhao Yun in her costume)
     if (dw3::KafkaClip(::kernel::R32(kClip), word, out)) return true;   // Kafka's (Zhen Ji in her costume)
     if (dw3::RaidenClip(::kernel::R32(kClip), word, out)) return true;  // the Raiden Shogun's (Guan Yu in her costume)
+    if (dw3::LingQiClip(::kernel::R32(kClip), word, out)) return true;  // Lu Ling Qi's (Lu Bu in her costume)
+    if (dw3::DongBaiClip(::kernel::R32(kClip), word, out)) return true;  // Dong Bai's (Dong Zhuo in her costume)
     // the Korean pack (Korean active, Vocals: Japanese): any clip with a Korean recording, in any mode
     if (dw3::KoreanClip(::kernel::R32(kClip), word, out)) return true;
     // the German pack (German active, Vocals: English): any clip with a German recording, in any mode

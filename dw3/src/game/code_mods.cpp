@@ -1230,6 +1230,12 @@ bool Prepare(Mod& m, const xbe::Image& game, std::set<std::string>& kept) {
 
 }  // namespace
 
+bool CodeModRunning(const char* folder) {
+    for (auto& m : g_mods)
+        if (m->running && m->folder == folder) return true;
+    return false;
+}
+
 // has a script or [[patch]]es (data_mods.cpp: one with neither is a data mod)
 bool IsCodeMod(const fs::path& dir) {
     std::error_code ec;

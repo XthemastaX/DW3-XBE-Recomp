@@ -44,6 +44,9 @@ void ZiluanSkeleton(uint32_t entry, uint32_t ini);             // src/game/zilua
 void HuTaoSkeleton(uint32_t entry, uint32_t ini);              // src/game/hutao.cpp: Zhao Yun's Hu Tao costume
 void KafkaSkeleton(uint32_t entry, uint32_t ini);              // src/game/kafka.cpp: Zhen Ji's Kafka costume
 void RaidenSkeleton(uint32_t entry, uint32_t ini);             // src/game/raiden.cpp: Guan Yu's Raiden Shogun costume
+void LingQiSkeleton(uint32_t entry, uint32_t type, uint32_t ini);   // src/game/lingqi.cpp
+void DongBaiSkeleton(uint32_t entry, uint32_t ini);   // src/game/dongbai.cpp
+bool LingQiStockFile(uint32_t c, bool face, uint32_t& file, uint32_t& at, uint32_t& size);
 void Wo2NuWaActor(uint32_t unit, uint32_t player);
 void CostumeMirrorStart(uint32_t type, int player, const uint32_t* files, const uint32_t* at, const uint32_t* size,
                         int n, const std::vector<uint8_t>* ini);   // src/game/wo2_nuwa.cpp
@@ -259,9 +262,10 @@ namespace dw3 {
 bool XlTacticsMirror(int k, int player) {
     if (k < 0 || k > 1 || !g_tactics[k].at[0]) return false;
     Tactics& tk = g_tactics[k];
-    const uint32_t files[3] = {tk.files[0], tk.files[1], tk.files[3]};
-    const uint32_t at[3] = {tk.at[0], tk.at[1], tk.at[3]}, size[3] = {tk.size[0], tk.size[1], tk.size[3]};
-    CostumeMirrorStart(k ? 0xD : 0xC, player, files, at, size, 3, &tk.ini_data);
+    uint32_t files[4] = {tk.files[0], tk.files[1], tk.files[3], 0};
+    uint32_t at[4] = {tk.at[0], tk.at[1], tk.at[3], 0}, size[4] = {tk.size[0], tk.size[1], tk.size[3], 0};
+    if (!k) LingQiStockFile(0xC, true, files[3], at[3], size[3]);   // (beside Lu Ling Qi: his own face motion)
+    CostumeMirrorStart(k ? 0xD : 0xC, player, files, at, size, 4, &tk.ini_data);
     return true;
 }
 // Lu Bu's own skeleton file while his Tactics files are in: for a DW2 Lu Bu in the second model slot beside him
@@ -287,6 +291,8 @@ void Dw3XlTacticsSkeleton(X86Context& ctx, uint8_t* base) {
         if (type == 0) dw3::HuTaoSkeleton(i, R32(0x3AF770 + 0x90 * i + 0x8C));
         if (type == 30) dw3::KafkaSkeleton(i, R32(0x3AF770 + 0x90 * i + 0x8C));
         if (type == 1) dw3::RaidenSkeleton(i, R32(0x3AF770 + 0x90 * i + 0x8C));
+        dw3::LingQiSkeleton(i, type, R32(0x3AF770 + 0x90 * i + 0x8C));
+        if (type == 17) dw3::DongBaiSkeleton(i, R32(0x3AF770 + 0x90 * i + 0x8C));
         dw3::CostumeMirrorSkeleton(i, type, R32(0x3AF770 + 0x90 * i + 0x8C));   // a mirror match's second slot
         int k = type == 0xC ? 0 : type == 0xD ? 1 : -1;
         if (k < 0 || !g_tactics[k].on || g_tactics[k].ini_data.empty()) continue;

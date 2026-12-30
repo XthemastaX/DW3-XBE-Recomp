@@ -26,7 +26,7 @@ const app::GameInfo app::kGame = {
     .missing = L"Put the game in the assets folder: its disc image (.iso), or default.xbe with its folders beside it.",
     .images = {{"default.xbe", "DW3"}},  // each recompiled xbe and its exe, for title launches
     .options = [] {  // game settings kept in the settings file, then each mod of the Mods screen
-        std::vector<app::Option> v = {{"widescreen_hud_edges", &dw3::HudEdges(), nullptr}, {"high_refresh", &dw3::HighRefresh(), nullptr}, {"show_fps", &dw3::ShowFps(), nullptr}, {"shadows", nullptr, &dw3::DynamicShadows()}, {"shadow_quality", nullptr, &dw3::ShadowQuality()}, {"sharp_text", &dw3::SharpText(), nullptr}, {"xl_mode", &dw3::XlMode(), nullptr},
+        std::vector<app::Option> v = {{"widescreen_hud_edges", &dw3::HudEdges(), nullptr}, {"menu_height", nullptr, &dw3::MenuHeight()}, {"high_refresh", &dw3::HighRefresh(), nullptr}, {"show_fps", &dw3::ShowFps(), nullptr}, {"shadows", nullptr, &dw3::DynamicShadows()}, {"shadow_quality", nullptr, &dw3::ShadowQuality()}, {"sharp_text", &dw3::SharpText(), nullptr}, {"xl_mode", &dw3::XlMode(), nullptr},
                                       {"voices", nullptr, &dw3::VoiceType()},
                                       {"language", nullptr, &dw3::LanguageSetting()},
                                       {"language_en", nullptr, &dw3::EnglishSlotSetting()},
@@ -74,7 +74,7 @@ const app::GameInfo app::kGame = {
         dw3::CodeModsInit();
     },
     .loaded = dw3::XlLoaded,              // image in memory, before its entry point runs (XL mode overlay, voices)
-    .window = nullptr,                    // the game window is up
+    .window = [](void*) { dw3::LabelFontsLoad(); },   // the game window is up, nothing drawn yet
     .message = dw3::SettingsMessage,      // window messages first; true takes one (F1: settings)
     .ui = dw3::SettingsUi,                // ImGui drawing each frame (the settings screen)
     .pad = dw3::SettingsPad,              // changes a polled pad (Back + left stick: settings; idle while open)

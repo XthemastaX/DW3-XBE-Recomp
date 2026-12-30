@@ -18,6 +18,12 @@ enum MenuPlace {
     kMenuGuards    // the Xbox's Bodyguards page, squeezed as there too
 };
 
+// src/game/taller_view.cpp, as the last picture drew the menus (MenuHeight): a line of the screen (of 480) in their own
+// 448 line layout; how much wider than the console's they are; the x a 16:9 panel is squeezed toward, `to` at that width
+float MenuLine(float y);
+float MenuWide();
+float MenuPanel(float to);
+
 // a menu the mouse can point at: one per menu, asked once a frame before the menu reads its buttons
 struct MenuHover {
     uint32_t moves = 0, clicks = 0;

@@ -19,6 +19,7 @@ void CodeModsFrame(X86Context& ctx);                   // each picture of the ga
 void CodeModsBattleFrame();                            // each frame of a battle's loop (soft_reset.cpp Dw3BattleMerge)
 void CodeModsBattleEnd();                              // the battle's loop left (soft_reset.cpp Dw3BattleLeave)
 void CodeModsTab();                                    // the Mods window's tab (src/common/settings_ui.cpp)
+bool CodeModRunning(const char* folder);               // the player has mods\<folder> on and it runs
 bool SaveBackup(std::string& error);                   // src/game/save_backup.cpp: once a session, into save_backup
 
 }  // namespace dw3

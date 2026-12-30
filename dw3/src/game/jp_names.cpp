@@ -44,6 +44,14 @@ void RaidenNameCell(uint8_t* file, size_t size);    // raiden.cpp: the same for 
 uint32_t RaidenNameNumber(uint32_t n);
 bool RaidenNameActive();
 uint32_t RaidenUnitName(uint32_t unit, uint32_t n);
+void LingQiNameCell(uint8_t* file, size_t size);    // lingqi.cpp: the same for Lu Bu's Lu Ling Qi costume, cell 331
+uint32_t LingQiNameNumber(uint32_t n);
+bool LingQiNameActive();
+uint32_t LingQiUnitName(uint32_t unit, uint32_t n);
+void DongBaiNameCell(uint8_t* file, size_t size);    // dongbai.cpp: the same for Dong Zhuo's Dong Bai costumes, cell 330
+uint32_t DongBaiNameNumber(uint32_t n);
+bool DongBaiNameActive();
+uint32_t DongBaiUnitName(uint32_t unit, uint32_t n);
 uint32_t CostumeMirrorPlayerUnit();                    // wo2_nuwa.cpp: a mirror match's costume player's unit
 uint32_t ZiluanNameNumber(uint32_t n);               // ... Cao Cao's name number in his costume's battle: 335
 bool ZiluanNameActive();            // lang_german.cpp: the pack's line for a port line, else en
@@ -53,7 +61,7 @@ bool KrLayout();                                     // lang_german.cpp: 한국�
 namespace {
 constexpr uint32_t kConvertHud = 0xD8AA0;
 constexpr uint32_t kNames = 256, kCellW = 128, kCellH = 24, kWidth = 1024, kHeight = 640, kConverted = 512;
-constexpr uint32_t kFirst = 288, kSlots = 44;   // the spare cells' name numbers (rows 18-20; 332-335: Raiden's, Kafka's, Hu Tao's
+constexpr uint32_t kFirst = 288, kSlots = 42;   // the spare cells' name numbers (rows 18-20; 330-335: Dong Bai's, Lu Ling Qi's, Raiden's, Kafka's, Hu Tao's
                                                 // and Ziluan's names, hutao.cpp, ziluan.cpp)
 constexpr uint32_t kPersonCell = 287;            // a fixed cell: 人 (jp_name_pictures.py PERSON_CELL, row 17)
 constexpr uint32_t kPixels = 0x40;              // the TIM2's pixels (file header 16, picture header 48)
@@ -107,6 +115,8 @@ bool Read() {
     HuTaoNameCell(g_file.data(), g_file.size());
     KafkaNameCell(g_file.data(), g_file.size());
     RaidenNameCell(g_file.data(), g_file.size());
+    LingQiNameCell(g_file.data(), g_file.size());
+    DongBaiNameCell(g_file.data(), g_file.size());
     ZiluanNameCell(g_file.data(), g_file.size());   // (converted again from this copy: his cell kept)
     std::ifstream r(dir / "name_readings.bin", std::ios::binary);
     std::vector<uint8_t> e((std::istreambuf_iterator<char>(r)), std::istreambuf_iterator<char>());
@@ -1134,13 +1144,15 @@ void Dw3JpDatabaseYears(X86Context& ctx, uint8_t* base) {
 void Dw3JpSpareCellOk(X86Context& ctx, uint8_t* base) {
     (void)base;
     using namespace dw3;
-    if (const uint32_t n = ::kernel::R32(ctx.esp + 8); ::kernel::R32(ctx.esp + 4) == 0 && (n >= 332 && n <= 335)) {
+    if (const uint32_t n = ::kernel::R32(ctx.esp + 8); ::kernel::R32(ctx.esp + 4) == 0 && (n >= 330 && n <= 335)) {
         ctx.ecx = 0, ctx.eax = n;   // (Dw3CostumeNamePanel's: Hu Tao's and Ziluan's cells, any language)
         return;
     }
     if (ctx.ecx == 0 && HuTaoNameActive()) ctx.eax = HuTaoNameNumber(ctx.eax);     // (Hu Tao's)
     if (ctx.ecx == 0 && KafkaNameActive()) ctx.eax = KafkaNameNumber(ctx.eax);     // (Kafka's)
     if (ctx.ecx == 0 && RaidenNameActive()) ctx.eax = RaidenNameNumber(ctx.eax);   // (the Raiden Shogun's)
+    if (ctx.ecx == 0 && LingQiNameActive()) ctx.eax = LingQiNameNumber(ctx.eax);   // (Lu Ling Qi's)
+    if (ctx.ecx == 0 && DongBaiNameActive()) ctx.eax = DongBaiNameNumber(ctx.eax);   // (Dong Bai's)
     if (ctx.ecx == 0 && ZiluanNameActive()) ctx.eax = ZiluanNameNumber(ctx.eax);   // (any language: Ziluan's cell)
     if (ServedPack() < 3 || ::kernel::R32(ctx.esp + 4) != 0) return;
     const uint32_t n = ::kernel::R32(ctx.esp + 8);
@@ -1159,7 +1171,7 @@ void Dw3JpLeaderName(X86Context& ctx, uint8_t* base) {
         return;
     }
     // Cao Cao as Ziluan, Zhao Yun as Hu Tao: the costume's cell, any language (without 軍団)
-    if (const uint32_t n = RaidenNameNumber(KafkaNameNumber(HuTaoNameNumber(ZiluanNameNumber(ctx.eax)))); n != ctx.eax) {
+    if (const uint32_t n = DongBaiNameNumber(LingQiNameNumber(RaidenNameNumber(KafkaNameNumber(HuTaoNameNumber(ZiluanNameNumber(ctx.eax)))))); n != ctx.eax) {
         ctx.eax = n;
         return;
     }
@@ -1174,7 +1186,7 @@ void Dw3JpLeaderName(X86Context& ctx, uint8_t* base) {
 // [[hook]]s where a unit's name number (+0x251) was just read: 0xB14C0 (edx; ecx the unit) and 0xB14E4 (ecx; eax the
 // unit), the player's panel in split screen and alone; 0x87D26 (ebx; edx the unit), the name over a unit, which takes
 // its cell from the picture without 0x7FC20
-static uint32_t CostumeUnitName(uint32_t unit, uint32_t n) { return dw3::RaidenUnitName(unit, dw3::KafkaUnitName(unit, dw3::HuTaoUnitName(unit, dw3::ZiluanUnitName(unit, n)))); }
+static uint32_t CostumeUnitName(uint32_t unit, uint32_t n) { return dw3::DongBaiUnitName(unit, dw3::LingQiUnitName(unit, dw3::RaidenUnitName(unit, dw3::KafkaUnitName(unit, dw3::HuTaoUnitName(unit, dw3::ZiluanUnitName(unit, n)))))); }
 void Dw3CostumeNamePanelSplit(X86Context& ctx, uint8_t* base) {
     (void)base;
     ctx.edx = CostumeUnitName(ctx.ecx, ctx.edx);

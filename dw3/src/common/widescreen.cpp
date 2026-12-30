@@ -65,8 +65,25 @@ const char* const kToonHlsl = R"(if (ext.z > 0.01) {
 )";
 const char* const kLineHlsl = "t0.rgb *= float3(0.28, 0.2, 0.22);\n";
 
+// A menu's piece (kMenuTall's mark), smoothed: the see-through parts of the menus' sheets are white, which the filter
+// mixes into the edge beside them, a pale rim round every bar and box. Each of the four texels counts by its alpha here
+// instead. The four are read at the corner they share, so the hardware picks the same ones; shrunk pieces stay as they are.
+constexpr uint8_t kClean = kLine;   // kLine without kToon
+const char* const kCleanHlsl = R"({
+    float2 size; tex0.GetDimensions(size.x, size.y);
+    float2 at = clampuv(tc0.xy + texsize[0].zw, uvclamp[0]) * size - 0.5, base = floor(at), f = at - base;
+    float2 across = fwidth(tc0.xy) * size, corner = (base + 1) / size;
+    if (max(across.x, across.y) <= 1) {
+        float4 w = float4((1 - f.x) * f.y, f.x * f.y, f.x * (1 - f.y), (1 - f.x) * (1 - f.y)) * tex0.GatherAlpha(smp0, corner);
+        float sum = dot(w, 1);
+        if (sum > 1e-4) t0.rgb = float3(dot(w, tex0.GatherRed(smp0, corner)), dot(w, tex0.GatherGreen(smp0, corner)), dot(w, tex0.GatherBlue(smp0, corner))) / sum;
+    }
+}
+)";
+
 struct WideHooks : gpu::ShaderHooks {
     std::string Fetched(const gpu::TexInfo& t, int stage) const override {
+        if (!stage && (t.flags & (kToon | kLine)) == kClean) return kCleanHlsl;
         if (stage || !(t.flags & kToon)) return {};
         return std::string(kToonHlsl) + (t.flags & kLine ? kLineHlsl : "");
     }
@@ -77,13 +94,16 @@ struct WideHooks : gpu::ShaderHooks {
     // where the game's own (wide) projection put it: squeezed toward its left edge (rhwz.w; a name and its bar start
     // together), so it keeps its shape. rhwz.z 10 + a: a menu piece squeezed toward console x a (with the HUD at the
     // edges), so a panel off the 4:3 middle can sit in the 16:9 screen's middle (src/game/taller_view.cpp)
+    // ext.w: 1 the HUD or menu at the edges, + 2 a menu's piece from the console's 448 lines to the whole 480 (in any shape)
     std::string VertexOut() const override {
-        return "    if (rhwz.z > 9.5) { if (ext.y < 1 && p.z <= ext.z) { float a = ext.w > 0.5 ? (rhwz.z - 10) * surf.x / 640 : surf.x * 0.5; p.x = a + (p.x - a) * ext.y; } }\n"
+        return "    bool edges = fmod(ext.w, 2) > 0.5;\n"
+               "    if (ext.w > 1.5) p.y *= 480.0 / 448.0;\n"
+               "    if (rhwz.z > 9.5) { if (ext.y < 1 && p.z <= ext.z) { float a = edges ? (rhwz.z - 10) * surf.x / 640 : surf.x * 0.5; p.x = a + (p.x - a) * ext.y; } }\n"
                "    else if (rhwz.z > 3.5) { if (ext.y < 1) p.x = rhwz.w + (p.x - rhwz.w) * ext.y; }\n"
                "    else if (rhwz.z > 2.5) oT0.y = oT0.y * (1 + rhwz.w) + rhwz.y;\n"
                "    else if (ext.y != 1 && p.z <= ext.z) {\n"
                "        float c = surf.x * 0.5, o = p.x;\n"
-               "        float a = ext.w > 0.5 && rhwz.z > 0.5 ? (rhwz.z > 1.5 ? surf.x : 0) : c;\n"
+               "        float a = edges && rhwz.z > 0.5 ? (rhwz.z > 1.5 ? surf.x : 0) : c;\n"
                "        p.x = a + (p.x - a) * ext.y;\n"
                "        if (ext.x > 0.5 && (abs(o + 0.25) <= 0.75 || abs(o - surf.x + 0.25) <= 0.75)) p.x = o;\n"
                "    }\n";
@@ -119,6 +139,10 @@ public:
         // a mesh with the game's 4:3 projection) is squeezed like the 2D; the widened cameras give about 16:9
         const auto& proj = s.transforms[3];  // D3DTS_PROJECTION (State keeps the PC numbering)
         zoom_ = s.rhw_zoom_x;
+        // a menu's piece laid over what is there by its alpha, smoothed: clean edges (kCleanHlsl)
+        constexpr uint32_t kSrcAlpha = 0x302, kLinear = 2;
+        clean_ = !battle_ && std::abs(zoom_) == kMenuTall && !(s.vs_handle & 1) && s.simple[gpu::kMBlendEnable >> 2] &&
+                 s.simple[gpu::kMSrcBlend >> 2] == kSrcAlpha && s.tss[0][gpu::kTssMagFilter] == kLinear;
         flat_ = !battle_ && !(s.vs_handle & 1) && proj[0] != 0 && std::abs(proj[5] / proj[0]) < 1.6f;
     }
     // outside battles, a draw sampling a whole frame the game drew (a target the size of its back buffer) is a frame copy,
@@ -128,6 +152,8 @@ public:
         if (!t && (HuTaoTexture(d.data, d.format, d.width, d.height) || KafkaTexture(d.data, d.format, d.width, d.height) ||
                    RaidenTexture(d.data, d.format, d.width, d.height)))
             info.flags |= kToon, toon_ = true;
+        else if (!t && clean_ && !info.rect)
+            info.flags |= kClean;
         if (t && !t->depth && t->gw == gw_ && t->gh == gh_) copy_ = true;
     }
     bool Bound(gpu::Context&, const gpu::State&, gpu::Target*, gpu::Target*, bool pretransformed) override {
@@ -152,7 +178,11 @@ public:
             ext[2] = sun_;
             return;
         }
-        if (zoom_ != 1 && pre_ && rt && rt->gw == gw_ && rt->gh == gh_) {   // four screens' displays, in any shape
+        // a menu's piece over the whole height, 7% wider too when above 0 (src/game/taller_view.cpp Dw3MenuPiece)
+        const bool marked = !battle_ && std::abs(zoom_) == kMenuTall;
+        const bool tall = marked && pre_ && !copy_ && rt && rt->gw == gw_ && rt->gh == gh_;
+        if (tall) ext[3] = 2;
+        if (zoom_ != 1 && !marked && pre_ && rt && rt->gw == gw_ && rt->gh == gh_) {   // displays drawn smaller or larger, in any shape
             ext[1] = zoom_;
             ext[2] = hud_depth_;
             ext[3] = 1;
@@ -161,9 +191,9 @@ public:
         if (app::Get().aspect != 3 || !(pre_ || flat_) || !rt || rt->gw != gw_ || rt->gh != gh_) return;
         if (!battle_ && copy_) return;
         ext[0] = textured_ ? 0.0f : 1.0f;
-        ext[1] = kSqueeze;
+        ext[1] = tall && zoom_ > 0 ? kSqueeze * kMenuTall : kSqueeze;
         ext[2] = battle_ ? hud_depth_ : 3.0e38f;
-        ext[3] = (battle_ || menu_) && g_hud_edges ? 1.0f : 0.0f;
+        ext[3] = ((battle_ || menu_) && g_hud_edges ? 1.0f : 0.0f) + (tall ? 2.0f : 0.0f);
     }
 
     // Dynamic shadows: in battles the characters (the models with normals: vertices of 36, 40 and 48 bytes) and the stage's
@@ -222,7 +252,7 @@ private:
     WideHooks hooks_;
     uint32_t gw_ = 640, gh_ = 480;
     bool textured_ = false, pre_ = false, battle_ = false, menu_ = false, flat_ = false, copy_ = false;
-    bool toon_ = false, solid_ = false, casts_ = false;
+    bool toon_ = false, clean_ = false, solid_ = false, casts_ = false;
     float ambient_ = 0, sun_ = 0;
     float hud_depth_ = 0, zoom_ = 1;
     mutable float sun_dir_[4] = {-0.19245f, -0.96225f, -0.19245f, 0};

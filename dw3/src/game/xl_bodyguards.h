@@ -75,6 +75,12 @@ Results& ResultsOf(int p);
 
 bool Fighting(int p);      // XL's unit takes player p's battle (src/game/xl_bg_battle.cpp)
 
+// The game counts a player's squad at the character confirm (0x41813), before the Preparation pages. SyncSquad gives it
+// the count of the system in use now: XL's as XL's page has it, or the Xbox's own again after a switch in F1. Between
+// the confirm and the battle's start only (SquadsAtStart, the last one): in a battle it does nothing
+void SyncSquad(int p);
+void SquadsAtStart();
+
 // an interim save's battle state (src/game/xl_bg_battle.cpp): a Continue does not pass the battle setup (0x41813) that
 // counts the deployed bodyguards and arms the experience, so the interim save records them (InterimSave, from the
 // interim save's hook 0xBB994; xl_items.bin's "XLBS" block) and the Continue (hook 0x6E6AE) puts them back

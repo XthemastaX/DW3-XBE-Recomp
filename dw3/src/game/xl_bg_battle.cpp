@@ -96,6 +96,13 @@ uint32_t P(int p) { return kPlayers + uint32_t(p) * kPStride; }
 
 bool g_exp_pending[2] = {};   // a battle with XL's bodyguards began: its experience is still to come
 bool g_colour_logged = false;
+struct Squad {               // SyncSquad's, from the character confirm to the battle's start
+    bool open = false;       // the battle's squads are counted and it has not begun
+    bool xl = false;         // the guest's count is XL's
+    bool loaded = false;     // XL's unit was loaded for this battle
+    uint8_t count = 0, hold = 0;   // the Xbox's own while XL's is in their place (P+0x72 with the leader, P+0x73)
+};
+Squad g_squad[2];
 
 // XL's bodyguards take this player's battle: XL on, the player in, not the Xbox's own challenge modes, and in XL's
 // challenges only with the debug kit (they have none: Dw3XlChallengeGuards)
@@ -323,7 +330,11 @@ void Dw3XlBgLoad(X86Context& ctx, uint8_t* base) {
 // hold-back tests (P+0x73), the counters for the experience (XL 0x15A5A0)
 void XlBgGroup(int p, uint32_t rec) {
     Message16();
-    if (p == 0 || p == 1) g_results[p].shown = false;
+    if (p == 0 || p == 1) {
+        g_results[p].shown = false;
+        g_squad[p] = Squad{};
+        g_squad[p].open = G<uint8_t>(P(p) + 0x64) != 0;
+    }
     if (!XlBgUnit(p)) {
         if (p == 0 || p == 1) {
             g_exp_pending[p] = false;
@@ -336,6 +347,9 @@ void XlBgGroup(int p, uint32_t rec) {
     uint8_t* pl = Player(p);
     int most = kMaxMembers[pl[0x66] & 3];
     int n = pl[0x6A] ? std::min<int>(pl[0x6A], most) : most;
+    Squad& s = g_squad[p];
+    s.xl = s.loaded = true;
+    s.count = G<uint8_t>(P(p) + 0x72), s.hold = G<uint8_t>(P(p) + 0x73);
     G<uint8_t>(rec + 0x10) = uint8_t(n);
     G<uint8_t>(P(p) + 0x72) = uint8_t(n);
     G<uint8_t>(P(p) + 0x73) = pl[0x6B] == kShield ? 1 : 0;
@@ -345,6 +359,49 @@ void XlBgGroup(int p, uint32_t rec) {
          "type %d, weapon %d, item %d, exp %d", p + 1, pl[0x70], n, pl[0x6B], pl[0x63], pl[0x64], pl[0x65], pl[0x67],
          pl[0x68], pl[0x72], pl[0x69], pl[0x74], pl[0x75], Exp(pl));
 }
+
+namespace dw3::xlbg {
+void SyncSquad(int p) {
+    if (p < 0 || p > 1 || !g_squad[p].open) return;
+    Squad& s = g_squad[p];
+    const uint32_t pg = P(p);
+    int n = G<uint8_t>(pg + 0x72);
+    const int before = n;
+    if (XlBgUnit(p)) {
+        if (!s.xl) s.count = G<uint8_t>(pg + 0x72), s.hold = G<uint8_t>(pg + 0x73);
+        s.xl = true;
+        if (!s.loaded) Load(p);   // the system was switched to XL's after the confirm, which loads the unit
+        s.loaded = true;
+        uint8_t* pl = Player(p);
+        const int most = kMaxMembers[pl[0x66] & 3];
+        n = pl[0x6A] ? std::min<int>(pl[0x6A], most) : most;
+        G<uint8_t>(pg + 0x73) = pl[0x6B] == kShield ? 1 : 0;
+        SetCount(p, n - 1);
+        g_exp_pending[p] = true;
+    } else if (s.xl) {
+        s.xl = false;
+        n = s.count;
+        G<uint8_t>(pg + 0x73) = s.hold;
+        g_exp_pending[p] = false;
+    }
+    if (n == before) return;
+    // as the game's own setter, 0x86840: the player, the squad's record and its members alive
+    G<uint8_t>(pg + 0x72) = uint8_t(n);
+    const uint32_t entry = kOfficers + (R32(pg + 0x5C) * 0xFF + R32(pg + 0x54)) * 0x48;
+    if (const uint32_t rec = R32(entry)) {
+        G<uint8_t>(rec + 0x10) = uint8_t(n);
+        G<uint8_t>(entry + 0x2A) = uint8_t(n);
+    }
+    LOGI("xl bodyguards: P%d's squad %d -> %d with the leader (%s)", p + 1, before, n, s.xl ? "XL's" : "the Xbox's");
+}
+
+void SquadsAtStart() {
+    for (int p = 0; p < 2; p++) {
+        SyncSquad(p);
+        g_squad[p].open = false;
+    }
+}
+}  // namespace dw3::xlbg
 
 // [[hook]] at 0x40A0B, the battle's model preload, a player's bodyguards (ecx = P + 0x75; on_true 0x40A9C = the normal
 // guards' path with edx = the model): XL's model by body and rank (Male: 0, the Xbox's Common case, its rank models
@@ -744,6 +801,7 @@ void InterimContinue() {
     Message16();
     if (g_interim_drops_valid) DropsRestore(g_interim_drops);   // (older saves: the session's own, as before)
     for (int p = 0; p < 2; p++) {
+        g_squad[p] = Squad{};   // the save's squads stay
         g_results[p].shown = false;
         g_exp_pending[p] = false;
         if (!XlBgUnit(p)) {

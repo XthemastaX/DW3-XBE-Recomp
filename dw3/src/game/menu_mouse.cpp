@@ -28,7 +28,15 @@ float MenuX(MenuPlace place, float x) {
     // the x the 2D is squeezed toward
     float to = place == kMenuLeft ? 0.0f : place == kMenuRight ? 640.0f : !HudEdges() ? 320.0f : place == kMenuBgPage ? 134.0f
                : place == kMenuBgEquip ? 224.0f : place == kMenuGuards ? 161.0f : 320.0f;
-    return to + (x - to) / 0.75f;
+    if (to != 0 && to != 320 && to != 640) to = MenuPanel(to);
+    return to + (x - to) / (0.75f * MenuWide());
+}
+
+// the pointer in the menus' own lines
+bool Pointer(input::Pointer& p, bool resting = false) {
+    if (!input::MenuPointer(p, resting)) return false;
+    p.y = MenuLine(p.y);
+    return true;
 }
 
 void Sound(X86Context& ctx, uint32_t n) { ::kernel::CallGuest(ctx, 0x19410, {n, 0x7F}); }
@@ -195,7 +203,7 @@ bool MenuHover::At(MenuPlace place, float& x, float& y, bool& clicked) {
     const bool first = now - seen > 300;
     seen = now;
     input::Pointer p;
-    const bool over = input::MenuPointer(p, true);
+    const bool over = Pointer(p, true);
     clicked = over && !first && p.clicks != clicks;
     clicks = p.clicks;
     if (!over) return false;
@@ -206,7 +214,7 @@ bool MenuHover::At(MenuPlace place, float& x, float& y, bool& clicked) {
 
 bool MenuHover::Moved(MenuPlace place, float& x, float& y) {
     input::Pointer p;
-    if (!input::MenuPointer(p) || p.moves == moves) return false;
+    if (!Pointer(p) || p.moves == moves) return false;
     moves = p.moves;
     x = MenuX(place, p.x);
     y = p.y;
@@ -294,7 +302,7 @@ bool Dw3MouseRing(X86Context& ctx, uint8_t* base) {
     static uint32_t moves = 0;
     static int over = -1, frames = 0, settled = -1;
     input::Pointer p;
-    if (!input::MenuPointer(p)) {
+    if (!Pointer(p)) {
         over = settled = -1;
         return false;
     }
@@ -334,7 +342,7 @@ bool Dw3MouseRing(X86Context& ctx, uint8_t* base) {
     }
     over = -1;
     uint32_t clicks = p.clicks;
-    if (!input::MenuPointer(p)) return false;
+    if (!Pointer(p)) return false;
     settled = under();
     moves = p.moves;
     if (p.clicks == clicks) return false;

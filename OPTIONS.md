@@ -19,6 +19,7 @@ one waits for the next battle or menu.
 | Resolution | The window or screen size. |
 | Aspect ratio | **4:3** as the Xbox, pillarboxed on a wide screen; **16:9 stretched**; **16:9-wide**: true widescreen (more of the battlefield, menus laid out for 16:9, with Gate Captain's menu layout). **Auto** follows your screen. |
 | Battle HUD at the screen edges | With 16:9-wide: the battle HUD's side pieces sit at the screen's edges instead of in a 4:3 box. |
+| Menu height | The console's menus use 448 of the screen's 480 lines and leave a black bar below. **Original**: as on the console. **Fill**: 7% taller, down to the bottom. **Fill, keep shape** (the default): 7% wider too, so nothing is stretched; this needs 16:9-wide, and is the same as Fill otherwise. Battles always fill the height. Also MENU HEIGHT in Options > Settings > PC OPTIONS. By Duwang. |
 | VSync | Waits for the screen's refresh. The game runs at 60 fps either way. |
 | High refresh rate | For screens faster than 60 Hz: draws extra pictures between the game's 60 frames, up to the screen's refresh rate. The game's speed doesn't change. The HUD, names and some effects stay at 60, and controls respond slightly later. Off by default; needs a faster graphics card. Also HIGH REFRESH in Options > Settings > PC OPTIONS. |
 | Show the frame rate (F4) | In the top left corner: how many pictures a second your screen gets. With High refresh rate, also the game's own frames, which should stay at 60. |
@@ -82,6 +83,7 @@ Battles, and the 16:9 menu layout), the DW3 Remaster's two items, and the PC por
 | Pick up items while mounted | Michael | off | Ride over items to pick them up, as in DW4 / DW5. |
 | Show all officers on the map | Michael | off | Sub-officers get officer dots on the full map. |
 | No turn lock | Michael | off | Turn freely while your attacks hit (everyone, as the PS2 cheat). |
+| No deadlocks between players | the PC port | off | When two players' weapons lock in Versus Mode, both stagger as after a lost deadlock: no button mashing, no winner, and the Musou gauges stay. |
 | True Musou finisher for generic officers | Michael | off | Generic officers' True Musou ends with its own finisher. |
 | Top weapons give generic movesets their 5th attack and C5 | PC port | off | For playing as an NPC with a top weapon. |
 | Empires True Musou finisher timing | Michael | off | Generic officers' Musou finishers play at DW4 Empires' pace. |

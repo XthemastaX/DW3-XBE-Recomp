@@ -180,6 +180,8 @@ void ZiluanPvTable(bool mine);                     // src/game/ziluan.cpp: his b
 void HuTaoPvTable(bool mine);                      // src/game/hutao.cpp: hers
 void KafkaPvTable(bool mine);                      // src/game/kafka.cpp: the same
 void RaidenPvTable(bool mine);                     // src/game/raiden.cpp: the same
+void LingQiPvTable(bool mine);   // src/game/lingqi.cpp
+void DongBaiPvTable(bool mine);   // src/game/dongbai.cpp
 void RaidenSpecial(uint32_t type, uint32_t code);  // ... the Raiden Shogun's two Special lines in turn
 void RaidenSpecialAt(uint32_t entry);
 
@@ -255,11 +257,15 @@ std::string VoiceOpen(const std::string& xbox) {
             HuTaoPvTable(false);
             KafkaPvTable(false);
             RaidenPvTable(false);
+            LingQiPvTable(false);
+            DongBaiPvTable(false);
             KoreanTable(korean);
             ZiluanPvTable(true);
             HuTaoPvTable(true);
             KafkaPvTable(true);
             RaidenPvTable(true);
+            LingQiPvTable(true);
+            DongBaiPvTable(true);
         }
         std::filesystem::path dir = korean    ? SlotPackDirOf(g_korean_pack) / "voices"
                                     : type_ok ? Dir() / kDirs[g_voices]

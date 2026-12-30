@@ -8,17 +8,21 @@
 // start), and the screen space offset of 16 lines it sets with them (0xD775C, 0xD7DBE). config/game.toml lists the
 // [[hook]]s.
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 
 #include <mutex>
 
 #include "app/app.h"
+#include "common/settings_ui.h"
 #include "kernel/kernel.h"
 #include "core/log.h"
 #include "game/code_mods.h"
+#include "game/menu_mouse.h"
 #include "xdk/d3d8.h"
 #include "xdk/hle.h"
 
@@ -126,6 +130,51 @@ void Hud(bool battle, bool one_player = false) {
 }  // namespace
 namespace dw3 {
 }
+
+// ---- the menus over the whole height (Duwang's, 29 Dec 2026) ----
+// The console lays its menus, title and results out in 448 lines and leaves the last 32 of the 480 black. Every 2D
+// piece the game draws (pictures, boxes, letters) goes through 0x55B30, its corners already in screen lines: outside
+// battle frames it is marked to be drawn over 480 instead (Dw3MenuPiece). The corners stay as the game has them and the
+// vertex shader makes them taller (src/common/widescreen.cpp): moved here, they fell between the console's lines, and each
+// piece showed a little of the picture beside its own on its sheet (faint lines along the bars and boxes). Battle frames keep the console's lines (Hud above places
+// their pieces), a movie's subtitles are in 480 lines already (MovieSubtitles).
+// With kMenusKeepShape the pieces are as much wider too in 16:9 wide, where the 2D is squeezed to 3/4 toward the middle,
+// an edge or a panel's own x (src/common/widescreen.cpp): squeezed less, toward the same place, so what sits at an edge
+// stays there. The mark goes with each draw in the renderer's state (rhw_zoom_x: kMenuTall both ways, -kMenuTall the
+// height alone), as drawing is on a thread of its own.
+namespace {
+uint32_t g_menu_height = dw3::kMenusKeepShape;   // the setting
+bool g_menu_mod = false;        // the player's Menu Stretch code mod does the same: it does it, not Dw3MenuPiece
+bool g_battle_frame = false;    // the battle loop drew a view in this frame
+bool g_menu_tall = false;       // the last frame's menus filled the height ...
+bool g_menu_wide = false;       // ... and kept their shape
+
+bool MenusWider() { return g_menu_height == dw3::kMenusKeepShape && !g_menu_mod && app::Get().aspect == 3; }
+void MenuMark(float mark) {
+    std::lock_guard<std::recursive_mutex> lock(d3d::Lock());
+    d3d::State().rhw_zoom_x = mark;
+}
+
+void MenuHeightFrame() {
+    g_menu_mod = dw3::CodeModRunning("menu_stretch");
+    g_menu_tall = !g_battle_frame && ::kernel::R32(0x453B00) == 0 && (g_menu_height != dw3::kMenusOriginal || g_menu_mod);
+    g_menu_wide = g_menu_tall && MenusWider();
+    g_battle_frame = false;
+}
+}  // namespace
+namespace dw3 {
+uint32_t& MenuHeight() { return g_menu_height; }
+float MenuLine(float y) { return g_menu_tall ? y / kMenuTall : y; }
+float MenuWide() { return g_menu_wide ? kMenuTall : 1.0f; }
+// squeezed to 3/4 toward `to`, the panel's middle is the screen's: the x that keeps it there with a wider panel
+float MenuPanel(float to) {
+    if (!g_menu_wide) return to;
+    constexpr float kWas = 0.75f, kNow = 0.75f * kMenuTall;
+    const float middle = (320 - to * (1 - kWas)) / kWas;
+    return (320 - middle * kNow) / (1 - kNow);
+}
+}  // namespace dw3
+
 namespace {
 // The preparation screen and the battle's pause menu (both the menu loop 0x30B70, from 0x30E10), in 16:9 with the HUD at the edges: their 2D
 // goes to the screen's sides as the battle HUD's does. From captures (the console's 640 x 448 lines): a full screen
@@ -373,6 +422,15 @@ void MenuHud() {
         for (int k = 0; k < 7; k++) st.rhw_sides[used][k] = boxes[i][k];
         st.rhw_sides[used][7] = 0;
     }
+    for (uint32_t i = 0; i < used; i++) {
+        auto& b = st.rhw_sides[i];
+        if (b[4] > 9.5f) b[4] = 10 + dw3::MenuPanel(b[4] - 10);
+        if (!g_menu_tall || !g_menu_mod) continue;
+        // the code mod moves the corners themselves, cut to 1/16: one on a box's border is still in
+        constexpr float kSlack = 0.1f;
+        b[1] = b[1] * dw3::kMenuTall - kSlack, b[3] = b[3] * dw3::kMenuTall + kSlack;
+        if (b[6] > 0) b[6] = b[6] * dw3::kMenuTall + kSlack;
+    }
     st.rhw_side_count = used;
     st.rhw_copy_lo = st.rhw_copy_hi = 0;
     st.rhw_tag_vertices = 0;
@@ -570,7 +628,33 @@ void Dw3TallerBattleViewport(X86Context& ctx, uint8_t* base) {
     uint32_t h = ::kernel::R32(::kernel::R32(ctx.esp) + 12);
     Hud(true, h == 448);
     dw3::SoftResetInBattle();
+    g_battle_frame = true;
     Dw3TallerViewport(ctx, base);
+}
+
+// [[hook]] at 0x55B30, a 2D piece about to be drawn: its corners' count at 0x3B8368, the corners at 0x3B8420 (8 bytes
+// each: x, y in 1/16 pixels). Outside battle frames it is marked to go from the console's 448 lines to the whole 480
+void Dw3MenuPiece(X86Context& ctx, uint8_t* base) {
+    (void)ctx;
+    (void)base;
+    if (g_menu_height == dw3::kMenusOriginal || g_menu_mod || g_battle_frame || ::kernel::R32(0x453B00) != 0) return;
+    constexpr uint32_t kCorners = 0x3B8422;
+    const int32_t count = int32_t(::kernel::R32(0x3B8368));
+    if (count <= 0 || count > 64) return;
+    auto line = [](int32_t i) { return int32_t(int16_t(::kernel::R16(kCorners + 8 * uint32_t(i)))); };
+    int32_t top = 0x7FFF, bottom = -0x8000;
+    for (int32_t i = 0; i < count; i++) top = std::min(top, line(i)), bottom = std::max(bottom, line(i));
+    // fills the height already (a fade, a movie's picture; not a small piece sliding past the last line), or a copy of
+    // the whole picture (lines 16 to 464)
+    if ((top <= 16 && std::abs(bottom - 480 * 16) <= 16) || (top == 16 * 16 && bottom == 464 * 16)) return;
+    MenuMark(MenusWider() ? dw3::kMenuTall : -dw3::kMenuTall);
+}
+
+// [[hook]] at 0x5635B, after its only call: the piece is drawn, what comes next is as the console's
+void Dw3MenuPieceDone(X86Context& ctx, uint8_t* base) {
+    (void)ctx;
+    (void)base;
+    if (std::abs(d3d::State().rhw_zoom_x) == dw3::kMenuTall) MenuMark(1);
 }
 
 // [[hook]] on a call to D3DDevice_SetScreenSpaceOffset(x, y): y is at [esp + 4]
@@ -602,6 +686,7 @@ void Dw3TallerTrail(X86Context& ctx, uint8_t* base) {
 // [[hook]] on a call to D3DDevice_Swap: the frame is done, the HUD adjustment waits for the next battle view
 void Dw3TallerSwap(X86Context& ctx, uint8_t* base) {
     (void)base;
+    MenuHeightFrame();
     Hud(false);
     if ((g_menu > 0 || g_record) && dw3::HudEdges() && app::Get().aspect == 3) MenuHud();
     else if (g_menu == 0 && !g_record && ::kernel::R32(0x453B00) != 0) MovieSubtitles();

@@ -74,6 +74,12 @@ void ZiluanLoad();                              // ziluan.cpp
 void HuTaoLoad();                               // hutao.cpp
 void KafkaLoad();                               // kafka.cpp
 void RaidenLoad();                              // raiden.cpp
+void LingQiLoad();                              // lingqi.cpp
+size_t LingQiLineRead(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, size_t got);
+size_t LingQiFilter(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, size_t got);
+void DongBaiLoad();                             // dongbai.cpp
+size_t DongBaiLineRead(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, size_t got);
+size_t DongBaiFilter(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, size_t got);
 size_t RaidenLineRead(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, size_t got);
 size_t RaidenFilter(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, size_t got);
 size_t KafkaLineRead(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, size_t got);
@@ -546,8 +552,8 @@ size_t Filter(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, 
                                                                        : nullptr;
     if (!runs)   // Nu Wa's WO2 voices (pv.bns, fv2.xwb), Ziluan's and Hu Tao's (pv.bns)
         return Wo2NuWaFilter(xbox, pos, buf, want,   // (last: her fv2.xwb clips follow Kafka's)
-                             KafkaFilter(xbox, pos, buf, want, RaidenFilter(xbox, pos, buf, want,   // (hers follow Hu Tao's in fv1.xwb)
-                             HuTaoFilter(xbox, pos, buf, want, ZiluanFilter(xbox, pos, buf, want, got)))));
+                             KafkaFilter(xbox, pos, buf, want, DongBaiFilter(xbox, pos, buf, want, LingQiFilter(xbox, pos, buf, want, RaidenFilter(xbox, pos, buf, want,   // (hers follow Hu Tao's in fv1.xwb, Lu Ling Qi's hers, Dong Bai's those)
+                             HuTaoFilter(xbox, pos, buf, want, ZiluanFilter(xbox, pos, buf, want, got)))))));
     size_t valid = got;
     auto lay = [&](const Run& r) {
         uint64_t lo = std::max<uint64_t>(r.at, pos), hi = std::min<uint64_t>(r.at + r.xl.size(), pos + want);
@@ -596,6 +602,8 @@ size_t Filter(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, 
     if (runs == &g_ovl.voice || runs == &g_ovl.voice_jp) valid = HuTaoLineRead(xbox, pos, buf, want, valid);
     if (runs == &g_ovl.voice || runs == &g_ovl.voice_jp) valid = KafkaLineRead(xbox, pos, buf, want, valid);
     if (runs == &g_ovl.voice || runs == &g_ovl.voice_jp) valid = RaidenLineRead(xbox, pos, buf, want, valid);
+    if (runs == &g_ovl.voice || runs == &g_ovl.voice_jp) valid = LingQiLineRead(xbox, pos, buf, want, valid);
+    if (runs == &g_ovl.voice || runs == &g_ovl.voice_jp) valid = DongBaiLineRead(xbox, pos, buf, want, valid);
     return valid;
 }
 
@@ -986,6 +994,8 @@ void XlLoaded() {
     HuTaoLoad();
     KafkaLoad();
     RaidenLoad();
+    LingQiLoad();
+    DongBaiLoad();
     XlFifthLoad();
     DataModsLoad();   // the player's data mods last: a mod's file wins over the port's own (data_mods.cpp)
     Apply(g_xl, g_xtreme, false);

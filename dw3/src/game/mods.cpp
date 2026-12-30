@@ -17,7 +17,7 @@ namespace {
 
 bool g_musou_pause = false, g_mounted_pickup = false, g_minimap_officers = false, g_no_retreat = false,
      g_ai_walk = false, g_guard_formation = false, g_gates = false, g_six_secret = false, g_guardian = false,
-     g_no_turnlock = false, g_npc_true_musou = false, g_npc_fifth_hit = false,
+     g_no_turnlock = false, g_no_deadlock = false, g_npc_true_musou = false, g_npc_fifth_hit = false,
      g_empires_timing = false, g_horse_sixth = false, g_joint_finisher = true, g_guard_hp = true,
      g_more_units = false, g_crowds = false;
 bool g_merit_done = false;   // Six Secret Teachings: this battle's merit tripled already
@@ -125,6 +125,8 @@ bool& LoadingGame();   // src/game/loading_game.cpp
 bool& Wo2NuWaOn();     // src/game/wo2_nuwa.cpp
 bool& Wo2NuWaDw5On();
 bool& Dw2LuBuOn();     // src/game/dw2_lubu.cpp
+bool& LingQiOn(int host);   // src/game/lingqi.cpp
+bool& DongBaiOn();     // src/game/dongbai.cpp
 bool& ZiluanOn();      // src/game/ziluan.cpp
 bool& HuTaoOn();       // src/game/hutao.cpp
 bool& HuTaoMovesOn();
@@ -173,6 +175,11 @@ std::span<const Mod> Mods() {
          "You can turn while your attacks hit enemies, instead of being locked facing the nearest one.\n"
          "Affects everyone, CPU officers included, as the PS2 cheat.",
          &g_no_turnlock},
+        {"mod_no_player_deadlock", "Gameplay", "No deadlocks between players", "the PC port",
+         "When two players' weapons lock in Versus Mode there is no button mashing: both are pushed\n"
+         "back and stagger as after a lost deadlock, and keep their Musou gauge. Deadlocks with CPU\n"
+         "officers stay as they are.",
+         &g_no_deadlock},
         {"mod_npc_true_musou", "Gameplay", "True Musou finisher for generic officers", "Michael",
          "Generic officers and troops end their True Musou (at 50 life or less) with its own\n"
          "finisher, the one they use in a joint Musou, instead of the plain one, and the whole True\n"
@@ -290,6 +297,26 @@ std::span<const Mod> Mods() {
          "and his DW2 moveset (his basic moves and attacks). Needs the Lu Bu add-on pack (mods\\dw2_lubu\n"
          "beside the exe). Takes effect from the next character select / battle.",
          &Dw2LuBuOn()},
+        {"mod_lingqi", "Character models", "Lu Bu: Lu Ling Qi's costume (Dynasty Tactics 2)", "the PC port",
+         "A costume for Lu Bu on the character select (press left / right on him: after his Tactics and\n"
+         "Dynasty Warriors 2 outfits, those you have): his daughter Lu Ling Qi, with her Dynasty Tactics 2\n"
+         "model, face, key art, Game Over picture and name, and her voice in battle (English, Japanese or\n"
+         "Chinese, by the Vocals setting). She fights with his halberd and his moves. Needs the Lu Ling Qi\n"
+         "add-on pack (mods\\lingqi beside the exe). Takes effect from the next character select / battle.",
+         &LingQiOn(0)},
+        {"mod_lingqi_lu_xun", "Character models", "Lu Xun: Lu Ling Qi's costume (Dynasty Tactics 2)", "the PC port",
+         "The same Lu Ling Qi as a costume for Lu Xun (press left / right on him on the character select), who\n"
+         "fights with twin swords, as she does in Dynasty Tactics 2: his swords and his moves, with her model,\n"
+         "face, key art, Game Over picture and name, and her voice in battle. In the same Lu Ling Qi add-on pack\n"
+         "(mods\\lingqi beside the exe). Takes effect from the next character select / battle.",
+         &LingQiOn(1)},
+        {"mod_dongbai", "Character models", "Dong Zhuo: Dong Bai's costumes (Dynasty Warriors 9)", "the PC port",
+         "Two costumes for Dong Zhuo on the character select (press left / right on him once, and again for\n"
+         "the second): his granddaughter Dong Bai in her purple dress and in her plaid one, with her Dynasty\n"
+         "Warriors 9 model, face, key art, Game Over picture and name, and her voice in battle and in his\n"
+         "retreat, death and meeting quotes (English, Japanese or Chinese, by the Vocals setting). She fights\n"
+         "with his sword and his moves. Needs the Dong Bai add-on pack (mods\\dongbai beside the exe). Takes effect from the next character select / battle.",
+         &DongBaiOn()},
         {"mod_ziluan", "Character models", "Cao Cao: Ziluan's costume (DW3 Remastered)", "the PC port",
          "A costume for Cao Cao on the character select (press left / right on him once): Ziluan's DW3-style\n"
          "outfit from Dynasty Warriors 3 Complete Edition Remastered, with his face, key art and (when the\n"
@@ -610,6 +637,32 @@ bool Dw3NoTurnlock(X86Context& ctx, uint8_t* base) {
     (void)ctx;
     (void)base;
     return dw3::g_no_turnlock;
+}
+
+// [[hook]] at 0x15E4A, two attacks (of the units edi and esi) met and lock their weapons: 0x6D for both, which ends after some
+// button mashing in 0x6E for who won, 0x6F for the other, or for both. Between two players both take 0x6F at once, set as the
+// game sets it for the weaker attack at 0x15D0A; no button shortens it. Their Musou
+// gauges stay (a lost or drawn deadlock empties one, +0x232 at 0x6BB8E). on_true 0x15FCE, which returns [esp + 0x18]: 1, they met
+namespace {
+bool PlayersFighter(uint32_t unit) {
+    for (uint32_t p = 0; p < 2; p++)
+        if (unit == ::kernel::R32(0x411808 + 0x78 * p)) return true;
+    return false;
+}
+}  // namespace
+bool Dw3NoPlayerDeadlock(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    const uint32_t units[] = {ctx.edi, ctx.esi};
+    if (!dw3::g_no_deadlock || !PlayersFighter(units[0]) || !PlayersFighter(units[1])) return false;
+    const X86Context saved = ctx;
+    for (uint32_t u : units) {
+        ::kernel::CallGuest(ctx, 0x6BDB0, {u});
+        ::kernel::CallGuest(ctx, 0x69920, {0, 0x6F, u});
+    }
+    ctx = saved;
+    ::kernel::W32(ctx.esp + 0x18, 1);
+    LOGI("mods: two players' weapons met: both stagger, no deadlock");
+    return true;
 }
 
 // [[hook]] at 0x69BD9, a unit's command loop (esi = the unit, ebp = its moveset's command table, 32-byte entries:

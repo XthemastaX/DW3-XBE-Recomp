@@ -1,6 +1,6 @@
 r"""The Options' PC OPTIONS page's pictures: py -3 make_pc_options.py <xl\runan> [preview.png]
 
-xl\runan\pc_options.tm2, a 256 x 1012 4-bit TIM2 with 3 16-colour palettes (palette k = the converter's id + k), drawn
+xl\runan\pc_options.tm2, a 256 x 1016 4-bit TIM2 with 3 16-colour palettes (palette k = the converter's id + k), drawn
 by src/game/xl_options.cpp (the Settings page's PC OPTIONS row and the page it opens; the user 4 Dec 2026):
 - (0, 0) 256 x 32, palette 2: the heading, PC OPTIONS in the Options headings' letters (the Options bank, linkdataUS
   1275 picture 9, as SETTINGS / SOUND / CONTROLLER spell them), the CONTROLLER heading's pad before it.
@@ -11,7 +11,9 @@ by src/game/xl_options.cpp (the Settings page's PC OPTIONS row and the page it o
 - (128 * (k % 2), 32 + 20 * len(LABELS) + 24 * (k // 2)) 128 x 24, palette 1: value word k (VALUES) as the LANGUAGE
   row's words (tools\xl\make_lang_words.py word()), in 16 colours (the page writes its values in the game's own font
   since 24 Dec 2026: kept for the sheet's places).
-- the last 32 rows, palette 2: the keyboard and mouse page's heading, CONTROLS (the user 24 Dec 2026: 4 Hyper's page).
+- (0, 980) 256 x 32, palette 2: the keyboard and mouse page's heading, CONTROLS (the user 24 Dec 2026: 4 Hyper's page).
+- MENU HEIGHT (29 Dec 2026) is the label after LABELS' last, over the first value words, as the sheet can't be higher than
+  1024; 4 clear rows at the end tell the game that it is there.
 The letters come out of the Xbox's own Options bank (the game folder's archive); the words from Windows' fonts. The
 order of LABELS and VALUES is the game's (src/game/xl_options.cpp kPcLabel / kPcValue): append only."""
 import os, struct, sys
@@ -26,6 +28,7 @@ LABELS = ['ASPECT RATIO', 'GAUGE LAYOUT', 'VSYNC', 'STICK CAMERA', 'MOUSE BOW AI
           'BATTLE NOTICES', 'GUARD GROWTH', 'MEMBER NAMES', 'FREE MODE', 'MUSOU MODE', 'SHI HUAN', 'LADY GUARDS',
           'PC OPTIONS', 'WARRIOR ITEMS', 'HIGH REFRESH', 'SHADOWS', 'SHADOW QUALITY',
           'CONTROLS', 'KEYS FOR', 'MOUSE SPEED', 'INVERT MOUSE', 'ACTION', 'PRIMARY', 'SECONDARY', 'DEFAULT']
+OVER_WORDS = 'MENU HEIGHT'   # the label over the first two value words
 VALUES = ['ON', 'OFF', 'AUTO', '4:3', '16:9', '16:9 WIDE', 'SCREEN EDGES', 'CENTRED', 'XBOX', 'PLAYSTATION',
           'FOLLOW XL', 'XL', 'PICK', 'SMALL', 'NORMAL', '8 x 5', 'SCROLLING', 'RESULTS', 'PANEL', 'ONE LIST', 'ASK',
           'HERO', 'PRIVATE', 'KEYBOARD']
@@ -262,7 +265,7 @@ def make(game_runan):
     clear4 = int(np.bincount(ind4[~ink4]).argmax())
     g4, gap4, space4 = cut(ind4, ink4, P4_SOURCES, LABEL_TOP, LABEL_H)
     tidy(ind4, ink4, clear4, g4)
-    H = 2 * HEAD_H + LABEL_H * len(LABELS) + WORD_H * ((len(VALUES) + 1) // 2)
+    H = 2 * HEAD_H + LABEL_H * len(LABELS) + WORD_H * ((len(VALUES) + 1) // 2) + 4
     if H > 1024:
         raise SystemExit(f'the sheet is {H} high')
     sheet = np.zeros((H, SHEET_W), np.uint8)
@@ -288,6 +291,10 @@ def make(game_runan):
     sheet[vy:vy + wi.shape[0], :] = wi
     pal_ind[vy:vy + wi.shape[0], :] = 1
     pal1 = [ps2(c) for c in wp]
+    img, ink = word(g4, gap4, space4, OVER_WORDS, clear4, LABEL_H)
+    sheet[vy:vy + LABEL_H, :LABEL_W] = place(img, ink, clear4, LABEL_W, LABEL_W // 2)
+    sheet[vy:vy + LABEL_H, LABEL_W:] = clear4
+    pal_ind[vy:vy + LABEL_H] = 0
     # the heading: picture 9's letters and pad, in 16 colours
     p9, c9 = PG._tim(d, ps[9])
     ind9 = PG._rows(d, p9, 0, p9['h'])
@@ -315,8 +322,9 @@ def make(game_runan):
         heads[k * HEAD_H + 1:k * HEAD_H + 1 + hh, :full.shape[1]] = rgb
         widths.append(full.shape[1])
     hi, hp = quantize(Image.fromarray(heads, 'RGBA'))
-    sheet[:HEAD_H], sheet[-HEAD_H:] = hi[:HEAD_H], hi[HEAD_H:]
-    pal_ind[:HEAD_H] = pal_ind[-HEAD_H:] = 2
+    end = H - 4 - HEAD_H
+    sheet[:HEAD_H], sheet[end:end + HEAD_H] = hi[:HEAD_H], hi[HEAD_H:]
+    pal_ind[:HEAD_H] = pal_ind[end:] = 2
     pal2 = [ps2(c) for c in hp]
     img_b = bytes((int(sheet.flat[i]) & 15) | ((int(sheet.flat[i + 1]) & 15) << 4) for i in range(0, sheet.size, 2))
     clut = b''.join(pal0 + pal1 + pal2)

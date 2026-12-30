@@ -3,7 +3,7 @@
 #include <cstdint>
 
 namespace dw3 {
-enum { kCpuDefault, kCpuAlternate, kCpuTactics, kCpuModel, kCpuModel2, kCpuLooks };   // kCpuModel: the officer's add-on pack costume, 2 its second one (Hu Tao's outfit, Nu Wa's colour)
+enum { kCpuDefault, kCpuAlternate, kCpuTactics, kCpuModel, kCpuModel2, kCpuLooks };   // kCpuModel: the officer's add-on pack costume, 2 its second one (Hu Tao's outfit, Nu Wa's colour, Lu Bu's Lu Ling Qi, Dong Bai's plaid dress)
 
 bool& CpuCostumesOn();
 bool& CpuCostumeMovesOn();   // CPU officers in a pack costume use its own moves and weapon
@@ -27,7 +27,7 @@ int CpuModelWeapon(uint32_t c, uint32_t unit);
 void CpuLookDrop(uint32_t c, const char* why);
 void CpuCostumeAlternate(uint32_t c, bool on);
 bool CpuCostumeWarrior(uint32_t c);
-// the costume player p's Warrior bodyguard wears in this battle (0 / 1 the game's two, 2 / 3 special, as the players' own)
+// the costume player p's Warrior bodyguard wears in this battle (0 / 1 the game's two, 2 to 4 special, as the players' own)
 uint8_t WarriorCostume(uint32_t p);
 bool CpuOfficerInRoster(uint32_t c);
 bool CpuOfficerUnit(uint32_t unit);

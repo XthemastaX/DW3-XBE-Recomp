@@ -165,6 +165,19 @@ const uint8_t* RaidenArt();
 const uint8_t* RaidenFace();
 const uint8_t* RaidenGameOver();
 void RaidenBattle(bool on);
+// src/game/lingqi.cpp: Lu Ling Qi for Lu Bu (k = 10 here, costume value 4, host 0) from the user's add-on pack
+bool LingQiReady(int host);
+const uint8_t* LingQiArt(int host);
+const uint8_t* LingQiFace(int host);
+const uint8_t* LingQiGameOver(int host);
+void LingQiBattle(int host, bool on, bool type);
+void LingQiShared(int host);
+// src/game/dongbai.cpp: Dong Bai for Dong Zhuo (k = 11 / 12 here, her two dresses, costume values 2 / 3) from the user's add-on pack
+bool DongBaiReady(int look);
+const uint8_t* DongBaiArt(int look);
+const uint8_t* DongBaiFace(int look);
+const uint8_t* DongBaiGameOver(int look);
+void DongBaiBattle(bool on, int look, int cpu);
 uint32_t CostumeMirrorType();   // a mirror match's character type (~0: none): the face cache keeps the stock face
 void CostumeMirrorEnd();
 void CostumeUnitsReset();
@@ -311,7 +324,7 @@ constexpr uint32_t kTexOk = 0x53544558, kPalOk = 0x5350414C;   // + 0x60 of an u
 constexpr uint32_t kPicBytes = 0x1E800;       // one key art chunk (0x3D sectors)
 constexpr uint32_t kArtW = 0x180, kArtH = 0x140, kTileW = 0x80, kTileH = 0x40;
 constexpr uint32_t kFaceW = 0x40, kFaceH = 0x50;
-constexpr uint8_t kZhaoYun = 0, kGuanYu = 1, kCaoCao = 0xB, kLuBu = 0xC, kSsx = 0xD, kZhenJi = 30, kNuWa = 0x28, kNone = 0x29;
+constexpr uint8_t kZhaoYun = 0, kGuanYu = 1, kLuXun = 7, kCaoCao = 0xB, kLuBu = 0xC, kSsx = 0xD, kDongZhuo = 17, kZhenJi = 30, kNuWa = 0x28, kNone = 0x29;
 constexpr uint8_t kCostumeTactics = 2;
 constexpr uint8_t kPrev = 1, kNext = 2;       // the carousel's directions (0x377D0's 3rd arg): button 8, button 4
 constexpr bool kOtherWayBack = false;         // true: from the stop the other direction goes back to normal, no move
@@ -326,28 +339,33 @@ constexpr bool kOtherWayBack = false;         // true: from the stop the other d
 // 8 Guan Yu (the Raiden Shogun, an add-on pack: src/game/raiden.cpp), costume 2
 // 9 Nu Wa (WO2 in the second colour, the same pack): her second stop, costume 3. Only the sheet and the key art differ from
 //   2, so in a battle the two are one costume (BattleStop); which unit gets which sheet: src/game/wo2_nuwa.cpp
-constexpr int kStops = 10;
-constexpr uint8_t kStopChar[kStops] = {kLuBu, kSsx, kNuWa, kLuBu, kCaoCao, kZhaoYun, kZhenJi, kZhaoYun, kGuanYu, kNuWa};
-constexpr uint8_t kCostumeDw2 = 3;
+// 10 Lu Bu (Lu Ling Qi, an add-on pack: src/game/lingqi.cpp): his third stop, costume 4
+// 11 Dong Zhuo (Dong Bai, an add-on pack: src/game/dongbai.cpp), costume 2; 12 the same in her plaid dress, costume 3
+// 13 Lu Xun (Lu Ling Qi, the same pack as 10), costume 2
+constexpr int kStops = 14, kLingQi = 10, kDongBai = 11, kDongBai2 = 12, kLingQiXun = 13;
+constexpr uint8_t kStopChar[kStops] = {kLuBu, kSsx, kNuWa, kLuBu, kCaoCao, kZhaoYun, kZhenJi, kZhaoYun, kGuanYu, kNuWa, kLuBu, kDongZhuo, kDongZhuo, kLuXun};
+constexpr uint8_t kCostumeDw2 = 3, kCostumeThird = 4;
 constexpr uint8_t kStopCostume[kStops] = {kCostumeTactics, kCostumeTactics, kCostumeTactics,
                                           kCostumeDw2,     kCostumeTactics, kCostumeTactics, kCostumeTactics, kCostumeDw2, kCostumeTactics,
-                                          kCostumeDw2};
+                                          kCostumeDw2, kCostumeThird, kCostumeTactics, kCostumeDw2, kCostumeTactics};
 const char* const kStopName[kStops] = {"Lu Bu (Tactics)", "Sun Shang Xiang (Tactics)", "Nu Wa (WO2)", "Lu Bu (DW2)",
                                        "Cao Cao (Ziluan)", "Zhao Yun (Hu Tao)", "Zhen Ji (Kafka)", "Zhao Yun (Hu Tao, Cherries Snow-Laden)",
-                                       "Guan Yu (Raiden Shogun)", "Nu Wa (WO2, second colour)"};
+                                       "Guan Yu (Raiden Shogun)", "Nu Wa (WO2, second colour)", "Lu Bu (Lu Ling Qi)",
+                                       "Dong Zhuo (Dong Bai)", "Dong Zhuo (Dong Bai, plaid)", "Lu Xun (Lu Ling Qi)"};
 int Tk(uint32_t c) {   // the character's costume-2 stop
-    return c == kLuBu ? 0 : c == kSsx ? 1 : c == kNuWa ? 2 : c == kCaoCao ? 4 : c == kZhaoYun ? 5 : c == kZhenJi ? 6 : c == kGuanYu ? 8 : -1;
+    return c == kLuBu ? 0 : c == kSsx ? 1 : c == kNuWa ? 2 : c == kCaoCao ? 4 : c == kZhaoYun ? 5 : c == kZhenJi ? 6 : c == kGuanYu ? 8 : c == kDongZhuo ? kDongBai : c == kLuXun ? kLingQiXun : -1;
 }
-int SecondStop(uint32_t c) { return c == kLuBu ? 3 : c == kZhaoYun ? 7 : c == kNuWa ? 9 : -1; }   // ... costume-3 stop
-// the stop of a character worn in a costume (2 or 3), or -1
+int SecondStop(uint32_t c) { return c == kLuBu ? 3 : c == kZhaoYun ? 7 : c == kNuWa ? 9 : c == kDongZhuo ? kDongBai2 : -1; }   // ... costume-3 stop
+int ThirdStop(uint32_t c) { return c == kLuBu ? kLingQi : -1; }   // ... costume-4 stop
+// the stop of a character worn in a costume (2 to 4), or -1
 int KOf(uint32_t c, uint32_t costume) {
     if (costume == kCostumeTactics) return Tk(c);
-    return costume == kCostumeDw2 ? SecondStop(c) : -1;
+    return costume == kCostumeDw2 ? SecondStop(c) : costume == kCostumeThird ? ThirdStop(c) : -1;
 }
 // a stop's costume in a battle, and its face: Nu Wa's two colours are one
 int BattleStop(int k) { return k == 9 ? 2 : k; }
 int BattleK(uint32_t c, uint32_t costume) { return BattleStop(KOf(c, costume)); }
-bool IsStopCostume(uint32_t costume) { return costume == kCostumeTactics || costume == kCostumeDw2; }
+bool IsStopCostume(uint32_t costume) { return costume >= kCostumeTactics && costume <= kCostumeThird; }
 
 // ---- the files ----
 struct Files {
@@ -384,6 +402,8 @@ const uint8_t* ArtOf(int k) {   // the TIM2 chunk of picture k (XL 1474 #82 + k)
     if (k == 5 || k == 7) return dw3::HuTaoArt(k == 7);
     if (k == 6) return dw3::KafkaArt();
     if (k == 8) return dw3::RaidenArt();
+    if (k == kLingQi || k == kLingQiXun) return dw3::LingQiArt(k == kLingQiXun);
+    if (k == kDongBai || k == kDongBai2) return dw3::DongBaiArt(k - kDongBai);
     LoadFiles();
     return g_files.art.empty() ? nullptr : g_files.art.data() + k * kPicBytes;
 }
@@ -394,6 +414,8 @@ const uint8_t* GameOverOf(int k) {   // Tactics Game Over picture k (0 Lu Bu, 1 
     if (k == 5 || k == 7) return dw3::HuTaoGameOver(k == 7);     // the same (else Zhao Yun's own)
     if (k == 6) return dw3::KafkaGameOver();     // the same (else Zhen Ji's own)
     if (k == 8) return dw3::RaidenGameOver();    // the same (else Guan Yu's own)
+    if (k == kLingQi || k == kLingQiXun) return dw3::LingQiGameOver(k == kLingQiXun);     // the same (else his own)
+    if (k == kDongBai || k == kDongBai2) return dw3::DongBaiGameOver(k - kDongBai);   // the same (else Dong Zhuo's own)
     LoadFiles();
     return g_files.gameover.empty() ? nullptr : g_files.gameover.data() + k * kGameOverBytes;
 }
@@ -404,6 +426,8 @@ const uint8_t* FaceOf(int k) {   // entry k of the face container (as 0xD88A0), 
     if (k == 5 || k == 7) return dw3::HuTaoFace(k == 7);
     if (k == 6) return dw3::KafkaFace();
     if (k == 8) return dw3::RaidenFace();
+    if (k == kLingQi || k == kLingQiXun) return dw3::LingQiFace(k == kLingQiXun);
+    if (k == kDongBai || k == kDongBai2) return dw3::DongBaiFace(k - kDongBai);
     LoadFiles();
     const std::vector<uint8_t>& d = g_files.faces;
     if (d.size() < 16) return nullptr;
@@ -547,7 +571,7 @@ void FaceSet(X86Context& ctx, int k, bool on) {
     Face& f = g_face[k];
     if (f.in == on || (on && !FaceMake(ctx, k)) || !f.ok) return;
     uint32_t c = kStopChar[k];
-    // Lu Bu has two stops (0 Tactics, 3 DW2) for one cache entry: only one of them in at a time
+    // Lu Bu has three stops (0 Tactics, 3 DW2, 10 Lu Ling Qi) for one cache entry: only one of them in at a time
     if (on)
         for (int j = 0; j < kStops; j++)
             if (j != k && kStopChar[j] == c && g_face[j].in) FaceSet(ctx, j, false);
@@ -565,7 +589,7 @@ void FaceSet(X86Context& ctx, int k, bool on) {
 // ---- the stop, per slot ----
 struct Stop {
     uint8_t c = kNone;   // the character on its Tactics stop (kNone: not on a stop)
-    int k = -1;          // which stop (Lu Bu: 0 Tactics or 3 DW2)
+    int k = -1;          // which stop (Lu Bu: 0 Tactics, 3 DW2 or 10 Lu Ling Qi)
     uint8_t dir = 0;     // the press that stopped there
     int64_t at = 0;      // when (ms): a tap reaches the carousel on two frames running, so the stop holds a moment
 } g_stop[2];
@@ -575,6 +599,14 @@ int64_t NowMs() {
         .count();
 }
 int g_face_held = -1;    // a face exchanged for one select draw (Dw3XlTacticsFace .. Dw3XlTacticsFaceDone)
+int g_face_was = -1;     // ... and the officer's other costume face it took the place of, for the battle
+void FaceHold(X86Context& ctx, int k) {
+    int was = -1;
+    for (int j = 0; j < kStops; j++)
+        if (j != k && kStopChar[j] == kStopChar[k] && g_face[j].in) was = j;
+    FaceSet(ctx, k, true);
+    if (g_face[k].in) g_face_held = k, g_face_was = was;
+}
 
 bool StopAllowedK(uint32_t slot, int k) {
     if (slot > 1 || k < 0 || R32(kSelMode) == 0xC) return false;
@@ -586,14 +618,16 @@ bool StopAllowedK(uint32_t slot, int k) {
     if (k == 7) return dw3::HuTaoAltReady();
     if (k == 9) return dw3::Wo2NuWaSecondReady();
     if (k == 8) return dw3::RaidenReady();    // Guan Yu's Raiden Shogun costume: the same
+    if (k == kLingQi || k == kLingQiXun) return dw3::LingQiReady(k == kLingQiXun);   // Lu Bu's and Lu Xun's Lu Ling Qi costumes: the same
+    if (k == kDongBai || k == kDongBai2) return dw3::DongBaiReady(k - kDongBai);   // Dong Zhuo's Dong Bai costumes: the same
     if (!dw3::XlTacticsUnlocked(k)) return false;   // XL: only once unlocked ([0x29CCF8] / [0x29CCFC])
     // XL's warrior pick (src/game/xl_warrior.cpp, slot 2 in Free Mode) has it too (user, 2026-11-07; XL: 0x334AF7)
     return ArtOf(k) != nullptr;
 }
-// the stops of character c in carousel order (Lu Bu: Tactics, then DW2), the allowed ones; n = how many
-int StopsOf(uint32_t slot, uint32_t c, int (&out)[2]) {
+// the stops of character c in carousel order (Lu Bu: Tactics, DW2, Lu Ling Qi), the allowed ones; n = how many
+int StopsOf(uint32_t slot, uint32_t c, int (&out)[3]) {
     int n = 0;
-    for (int k : {Tk(c), SecondStop(c)})
+    for (int k : {Tk(c), SecondStop(c), ThirdStop(c)})
         if (StopAllowedK(slot, k)) out[n++] = k;
     return n;
 }
@@ -614,16 +648,20 @@ void ArtFreeOthers(X86Context& ctx, int k) {
         ArtFree(ctx, g_art[j]);
     }
 }
+// one tap reaches here on two frames running (0xEADE0 and 0xEA730 both report it), a button held on every frame: the
+// stop ignores presses for a moment after it was entered, so a single tap stays on it and the next tap moves on
+bool StopIgnores(uint32_t slot, uint32_t cursor) {
+    if (slot > 1 || g_stop[slot].c == kNone) return false;
+    return g_stop[slot].c == R32(kList + 4 * cursor) && NowMs() - g_stop[slot].at < kStopHoldMs;
+}
 // a carousel press: true = handled here (a stop entered, or the next one, without a turn)
 bool Press(X86Context& ctx, uint8_t dir) {
     uint32_t slot = ctx.esi, c = R32(kList + 4 * ctx.edi);
-    int ks[2];
+    int ks[3];
     const int n = slot < 2 ? StopsOf(slot, c, ks) : 0;
     if (!n) return false;
     Stop& s = g_stop[slot];
-    // one tap reaches here on two frames running (0xEADE0 and 0xEA730 both report it): the stop ignores presses for
-    // a moment after it was entered, so a single tap stays on it and the next tap moves on
-    if (s.c == c && NowMs() - s.at < kStopHoldMs) return true;
+    if (StopIgnores(slot, ctx.edi)) return true;
     int next = 0;   // which of ks to enter: the first, or the one after the current stop
     if (s.c == c) {
         if (kOtherWayBack && dir != s.dir) {   // back to the normal outfit, no move
@@ -665,6 +703,13 @@ void Dw3XlTacticsTurn(X86Context& ctx, uint8_t* base) {
     uint32_t slot = R32(kActiveSlot);
     if (slot < 2 && g_stop[slot].c != kNone) LOGI("xl costume: slot %u leaves the stop (carousel turn)", slot);
     if (slot < 2) g_stop[slot] = Stop{};
+}
+
+// [[hook]] at 0x37F19 (button 8) / 0x37F8D (button 4), before the press's sound: on_true 0x38059 while the stop ignores
+// presses, or a button held ticks on every frame (X, 27 Dec 2026)
+bool Dw3XlTacticsHeld(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    return StopIgnores(ctx.esi, ctx.edi);
 }
 
 // [[hook]] at 0x37F25 (button 8) / 0x37F9F (button 4), the press's sound played, before the turn (esi the slot, edi
@@ -718,8 +763,7 @@ void Dw3XlTacticsFace(X86Context& ctx, uint8_t* base) {
     int k = BattleStop(g_stop[slot].k);
     if (k < 0 || g_face[k].in) return;
     RegGuard keep(ctx);
-    FaceSet(ctx, k, true);
-    if (g_face[k].in) g_face_held = k;
+    FaceHold(ctx, k);
 }
 // [[hook]] at 0x35AC1, slot 2 showing player 1's chosen face (0x894E0([0x372954] [esp], 0)): Tactics when player 1
 // picked costume 2
@@ -728,8 +772,7 @@ void Dw3XlTacticsDoneFace(X86Context& ctx, uint8_t* base) {
     int k = BattleK(R32(ctx.esp), R32(kCostumeFlags));
     if (k < 0 || g_face[k].in) return;
     RegGuard keep(ctx);
-    FaceSet(ctx, k, true);
-    if (g_face[k].in) g_face_held = k;
+    FaceHold(ctx, k);
 }
 // [[hook]] at 0x36A78 / 0x36908 / 0x35AC6, the face drawn: the cache's own back
 void Dw3XlTacticsFaceDone(X86Context& ctx, uint8_t* base) {
@@ -737,7 +780,8 @@ void Dw3XlTacticsFaceDone(X86Context& ctx, uint8_t* base) {
     if (g_face_held < 0) return;
     RegGuard keep(ctx);
     FaceSet(ctx, g_face_held, false);
-    g_face_held = -1;
+    if (g_face_was >= 0) FaceSet(ctx, g_face_was, true);
+    g_face_held = g_face_was = -1;
 }
 
 // [[hook]] at 0x36F51, the select's cleanup (0x36E30) past its own key art freed (0x360F0)
@@ -764,7 +808,7 @@ int MirrorPlayer(uint32_t c) {
 int CpuStop(uint32_t c, int look) {   // the stop of a look, or -1
     if (look == dw3::kCpuTactics) return c == kLuBu || c == kSsx ? Tk(c) : -1;
     if (look == dw3::kCpuModel) return c == kLuBu ? 3 : c == kSsx ? -1 : Tk(c);
-    if (look == dw3::kCpuModel2) return BattleStop(c == kZhaoYun || c == kNuWa ? SecondStop(c) : -1);
+    if (look == dw3::kCpuModel2) return c == kLuBu ? kLingQi : BattleStop(c == kZhaoYun || c == kNuWa || c == kDongZhuo ? SecondStop(c) : -1);
     return -1;
 }
 // this battle's looks into want[]: files for the type when no player plays the officer, else for the CPU's copies only,
@@ -772,6 +816,7 @@ int CpuStop(uint32_t c, int look) {   // the stop of a look, or -1
 // for the roster (Dw3CpuCostumeRoster): only then is it known whether the CPU has a copy
 uint64_t g_beside = 0;                    // the officers it has done in this battle
 int g_pair_type = -1, g_pair_slot = -1;   // player and own officer as bodyguard in two special costumes: their stops
+int g_beside_lingqi = -1;                 // Lu Ling Qi has the type's slot, this other stop of Lu Bu's the second one
 void CpuLooks(bool (&want)[kStops], bool slot) {
     // slot: the second slot is spoken for: the player's own officer as bodyguard in another outfit, or (below) two
     // players as one character, one of them in a costume
@@ -836,6 +881,7 @@ uint32_t GuardsNow() {
 void BattleSetUp(X86Context& ctx, bool again) {
     bool want[kStops] = {};
     dw3::CostumeMirrorEnd();   // a battle left without its end (soft reset)
+    dw3::LingQiBattle(0, false, false);   // (last in, so first out)
     dw3::CostumeUnitsReset();
     dw3::CpuMirrorForce(~0u);
     // XL 0x1588E0: the Tactics Lu Bu as the enemy (his model, texture, skeleton and face are per type, as a player's)
@@ -874,14 +920,16 @@ void BattleSetUp(X86Context& ctx, bool again) {
         if (mine >= 0 && his >= 0) {
             const uint32_t two = kPlayers + (1 - p) * kPlayerSize;   // the other player as this officer too: no slot left
             const bool ready = c == kZhaoYun ? dw3::HuTaoReady() && dw3::HuTaoAltReady()
-                                             : c == kLuBu && dw3::Dw2LuBuReady() && !dw3::g_tactics_enemy;
+                               : c == kDongZhuo ? dw3::DongBaiReady(0) && dw3::DongBaiReady(1)
+                                             : c == kLuBu && ((mine != 3 && his != 3) || dw3::Dw2LuBuReady()) &&
+                                                   ((mine != kLingQi && his != kLingQi) || dw3::LingQiReady(0)) && !dw3::g_tactics_enemy;
             if (ready && !(G<uint8_t>(two + 0x64) && R32(two + 0x58) == c)) {
                 guard_slot = true;
                 pair_mine = mine, pair_his = his;
                 dw3::CostumeMirrorGuard(true, true);
                 LOGI("xl costume: player %u's own officer is the bodyguard, each in the special costume picked", p + 1);
             }
-            if (!guard_slot || c == kLuBu) want[his] = false;   // (Hu Tao's: HuTaoBattle takes both)
+            if (!guard_slot || c == kLuBu) want[his] = false;   // (Hu Tao's, Dong Bai's: HuTaoBattle, DongBaiBattle take both)
             continue;
         }
         guard_slot = true;
@@ -891,6 +939,25 @@ void BattleSetUp(X86Context& ctx, bool again) {
         LOGI("xl costume: player %u's own officer is the bodyguard: the %s's costume in the second model slot", p + 1,
              mine >= 0 ? "player" : "bodyguard");
     }
+    // Lu Ling Qi and another special Lu Bu worn in one battle (two players, a player and a bodyguard, the Tactics Lu Bu as
+    // the enemy): she has the type's slot, the other outfit the second one, with DW3's moves, for its wearers. A third
+    // outfit, or no slot left: she stands for it too
+    g_beside_lingqi = -1;
+    if (!dw3::LingQiReady(0)) want[kLingQi] = false;
+    if (!dw3::LingQiReady(1)) want[kLingQiXun] = false;
+    if (pair_mine >= 0 && kStopChar[pair_mine] == kLuBu) {   // (the player's; the guard's below)
+        for (int k : {0, 3, kLingQi}) want[k] = k == pair_mine;
+    } else if (want[kLingQi] && (want[0] || (want[3] && dw3::Dw2LuBuReady()))) {
+        if (!guard_slot || dw3::CpuMirrorForced(kLuBu)) {
+            g_beside_lingqi = want[0] && (dw3::g_tactics_enemy || !want[3] || !dw3::Dw2LuBuReady()) ? 0 : 3;
+            if (dw3::CpuMirrorForced(kLuBu)) dw3::CpuMirrorForce(~0u);
+            guard_slot = true;
+            guard_player = -1;
+        }
+        want[0] = want[3] = false;
+        LOGI("xl costume: Lu Ling Qi and %s in one battle%s", g_beside_lingqi == 3 ? "the DW2 Lu Bu" : "another special Lu Bu",
+             g_beside_lingqi < 0 ? ": no second model slot left, every Lu Bu is her" : "");
+    }
     CpuLooks(want, guard_slot);
     if (!dw3::Dw2LuBuReady()) want[3] = false;   // the Mods switch off: nothing of DW2
     if (want[3] && want[0]) {   // Tactics and DW2 Lu Bu share the type's files: DW2 for every Lu Bu
@@ -899,6 +966,8 @@ void BattleSetUp(X86Context& ctx, bool again) {
     }
     if (!dw3::HuTaoReady()) want[5] = false;        // the same for Hu Tao
     if (!dw3::HuTaoAltReady()) want[7] = false;
+    for (int d = 0; d < 2; d++)
+        if (!dw3::DongBaiReady(d)) want[kDongBai + d] = false;   // the same for Dong Bai
     for (int k = 0; k < kStops; k++) {
         if (k == 2 && !dw3::Wo2NuWaReady()) want[k] = false;   // the Mods switch off: nothing of WO2
         if (k == 4 && !dw3::ZiluanReady()) want[k] = false;    // the same for Ziluan
@@ -912,11 +981,17 @@ void BattleSetUp(X86Context& ctx, bool again) {
             dw3::ZiluanBattle(want[k]);    // its own mirror match (Cao Cao in costume 2 vs Cao Cao in 0 / 1)
         } else if (k == 5) {
             dw3::HuTaoBattle(want[5] || want[7], want[5] ? 0 : 1, -1);   // the same, both outfits
-        } else if (k == 7 || k == 9) {   // (done with 5; with 2)
+        } else if (k == 7 || k == 9 || k == kDongBai2) {   // (done with 5; with 2; with kDongBai)
         } else if (k == 6) {
             dw3::KafkaBattle(want[k]);     // the same
         } else if (k == 8) {
             dw3::RaidenBattle(want[k]);    // the same
+        } else if (k == kLingQi) {
+            dw3::LingQiBattle(0, want[k], g_beside_lingqi >= 0);   // the same, unless she has the type's slot
+        } else if (k == kLingQiXun) {
+            dw3::LingQiBattle(1, want[k], false);   // the same
+        } else if (k == kDongBai) {
+            dw3::DongBaiBattle(want[kDongBai] || want[kDongBai2], want[kDongBai] ? 0 : 1, -1);   // the same, both dresses
         } else {
             // both players this character, one in costume 2: the costume for that player only, else per type
             int mp = want[k] && !dw3::g_tactics_enemy ? MirrorPlayer(kStopChar[k]) : -1;
@@ -939,9 +1014,37 @@ void BattleSetUp(X86Context& ctx, bool again) {
         } else if (pair_his == 3) {
             dw3::CpuMirrorForce(kLuBu);
             dw3::Dw2LuBuBattle(true);
+        } else if (pair_his == kLingQi) {
+            dw3::CpuMirrorForce(kLuBu);
+            dw3::LingQiBattle(0, true, false);
         }
+        if (pair_mine == kLingQi) dw3::LingQiShared(0);
         FaceSet(ctx, pair_mine, true);   // the portraits: the player's
         dw3::CostumeMirrorTypeWorn(true);
+    }
+    if (g_beside_lingqi >= 0) {   // the other outfit's files, for the player in it, else a bodyguard, else the enemy
+        int p = -1;
+        for (uint32_t i = 0; i < 2; i++)
+            if (const uint32_t pl = kPlayers + i * kPlayerSize; G<uint8_t>(pl + 0x64) && R32(pl + 0x58) == kLuBu &&
+                                                                BattleK(kLuBu, G<uint8_t>(pl + 0x76)) == g_beside_lingqi)
+                p = int(i);
+        if (g_beside_lingqi == 0) {
+            dw3::XlTacticsMirror(0, p);
+        } else {
+            dw3::CpuMirrorForce(kLuBu);
+            dw3::Dw2LuBuBattle(true);
+        }
+        bool guard = false;
+        for (uint32_t i = 0; i < 2; i++) {
+            const uint32_t pl = kPlayers + i * kPlayerSize;
+            guard |= G<uint8_t>(pl + 0x64) && G<uint8_t>(pl + 0x74) == 1 && G<uint8_t>(pl + 0x75) == kLuBu &&
+                     dw3::CpuCostumeWarrior(kLuBu) && BattleK(kLuBu, dw3::WarriorCostume(i)) == g_beside_lingqi;
+        }
+        dw3::CostumeMirrorGuard(p < 0 && guard, p < 0 && guard);
+        dw3::CostumeMirrorGuardToo(p >= 0 && guard);
+        if (dw3::g_tactics_enemy) dw3::CostumeMirrorCpu(true);   // (the enemy wears it, a player in it or not)
+        dw3::CostumeMirrorTypeWorn(true);
+        dw3::LingQiShared(0);
     }
     // two players as one character, one in the costume the CPU's copies have too: the second slot is theirs as well
     if (const uint32_t c = dw3::CostumeMirrorType(); c < kNone) {
@@ -986,6 +1089,7 @@ void CpuBeside(X86Context& ctx, uint32_t c) {
         int type = -1, slot = worn[1] >= 0 ? worn[1] : worn[0] >= 0 ? worn[0] : guard;
         if (g_pair_type >= 0) type = g_pair_type, slot = g_pair_slot;
         else if (worn[0] >= 0 && worn[1] >= 0 && worn[0] != worn[1]) type = worn[0];
+        if (c == kLuBu && g_beside_lingqi >= 0) type = kLingQi, slot = g_beside_lingqi;
         const bool player = g_pair_type < 0 && (worn[0] == slot || worn[1] == slot);
         if (e == slot) {
             dw3::CostumeMirrorCpu(true);
@@ -1017,12 +1121,18 @@ void CpuBeside(X86Context& ctx, uint32_t c) {
     if (e >= 0) {
         if (c == kZhaoYun) {
             dw3::HuTaoBattle(true, type == 7 ? 1 : 0, e == 7 ? 1 : 0);
+        } else if (c == kDongZhuo) {
+            dw3::DongBaiBattle(true, type == kDongBai2 ? 1 : 0, e == kDongBai2 ? 1 : 0);
         } else if (e == 0) {
             dw3::XlTacticsMirror(0, -1);
         } else if (e == 3) {
             dw3::CpuMirrorForce(c);
             dw3::Dw2LuBuBattle(true);
+        } else if (e == kLingQi) {
+            dw3::CpuMirrorForce(c);
+            dw3::LingQiBattle(0, true, false);
         }
+        if (type == kLingQi) dw3::LingQiShared(0);
     } else if (type == 3) {
         dw3::Dw2LuBuStockSlot(look == dw3::kCpuAlternate);
     } else if (worn[0] == type && worn[1] == type) {
@@ -1036,6 +1146,9 @@ void CpuBeside(X86Context& ctx, uint32_t c) {
             else if (type == 5 || type == 7) dw3::HuTaoBattle(on, type == 7, -1);
             else if (type == 6) dw3::KafkaBattle(on);
             else if (type == 8) dw3::RaidenBattle(on);
+            else if (type == kLingQi) dw3::LingQiBattle(0, on, false);
+            else if (type == kLingQiXun) dw3::LingQiBattle(1, on, false);
+            else if (type == kDongBai || type == kDongBai2) dw3::DongBaiBattle(on, type - kDongBai, -1);
             else if (on) dw3::XlTacticsMirror(type, mine);
             else dw3::XlTacticsFiles(type, false);
         };
@@ -1090,13 +1203,17 @@ void Dw3CpuCostumeRoster(X86Context& ctx, uint8_t* base) {
 void Dw3XlTacticsBattleOver(X86Context& ctx, uint8_t* base) {
     (void)base;
     RegGuard keep(ctx);
+    dw3::LingQiBattle(0, false, false);   // (last in, so first out)
+    g_beside_lingqi = -1;
     for (int k = 0; k < kStops; k++) {
         FaceSet(ctx, k, false);
         if (k == 2) dw3::Wo2NuWaBattle(false);
         else if (k == 3) dw3::Dw2LuBuBattle(false);
         else if (k == 4) dw3::ZiluanBattle(false);
         else if (k == 5) dw3::HuTaoBattle(false, 0, -1);
-        else if (k == 7 || k == 9) continue;
+        else if (k == 7 || k == 9 || k == kLingQi || k == kDongBai2) continue;
+        else if (k == kDongBai) dw3::DongBaiBattle(false, 0, -1);
+        else if (k == kLingQiXun) dw3::LingQiBattle(1, false, false);
         else if (k == 6) dw3::KafkaBattle(false);
         else if (k == 8) dw3::RaidenBattle(false);
         else dw3::XlTacticsFiles(k, false);
@@ -1176,9 +1293,10 @@ void HoldStopFace(X86Context& ctx, uint32_t c, uint32_t costume) {
     if (k == 6 && !dw3::KafkaReady()) return;
     if (k == 7 && !dw3::HuTaoAltReady()) return;
     if (k == 8 && !dw3::RaidenReady()) return;
+    if ((k == kLingQi || k == kLingQiXun) && !dw3::LingQiReady(k == kLingQiXun)) return;
+    if ((k == kDongBai || k == kDongBai2) && !dw3::DongBaiReady(k - kDongBai)) return;
     RegGuard keep(ctx);
-    FaceSet(ctx, k, true);
-    if (g_face[k].in) g_face_held = k;
+    FaceHold(ctx, k);
 }
 void HoldPlayerFace(X86Context& ctx, uint32_t p) {
     uint32_t pl = kPlayers + p * kPlayerSize;
@@ -1227,11 +1345,12 @@ void Dw3CostumeFacePause(X86Context& ctx, uint8_t* base) {
 // The name under the key art (0x7FC20(0, [0x372934] the name number, 7, 0x94, 0x100, ...): each frame at 0x36407, as
 // built at 0x365A4) while the active slot is on a costume stop that makes the officer someone else: that costume's cell
 // in the name pictures (ziluan.cpp / hutao.cpp / kafka.cpp / raiden.cpp put them there; jp_names.cpp Dw3JpSpareCellOk
-// lets 332-335 through in any language). A costume of the officer himself (Tactics, Nu Wa's WO2, Lu Bu's DW2) keeps his.
+// lets 330-335 through in any language). A costume of the officer himself (Tactics, Nu Wa's WO2, Lu Bu's DW2) keeps his.
 // A new pack with its own name: its cell here, by its stop.
 namespace {
 constexpr uint32_t kStopNameCell[kStops] = {0, 0, 0, 0, 335 /* Ziluan */, 334 /* Hu Tao */, 333 /* Kafka */,
-                                            334 /* Hu Tao, Cherries Snow-Laden */, 332 /* the Raiden Shogun */, 0};
+                                            334 /* Hu Tao, Cherries Snow-Laden */, 332 /* the Raiden Shogun */, 0,
+                                            331 /* Lu Ling Qi */, 330 /* Dong Bai */, 330 /* Dong Bai, plaid */, 331 /* Lu Ling Qi */};
 int g_name_logs = 0;
 }  // namespace
 // [[hook]] at 0x36407 and 0x365A4 (before jp_names.cpp's): [esp] the kind (0 a name), [esp + 4] the number

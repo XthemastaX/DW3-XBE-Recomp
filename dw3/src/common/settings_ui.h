@@ -16,8 +16,14 @@ void SettingsInit();
 bool SettingsMessage(void* hwnd, uint32_t msg, uintptr_t wp, intptr_t lp, intptr_t* result);
 void SettingsPad(int port, input::Pad& pad);
 void SettingsUi(double fps);
+void LabelFontsLoad();   // the sharp font of the labels over the game
 void InstallWidescreen();
 bool& HudEdges();  // widescreen_hud_edges in settings.toml
+// menu_height in settings.toml: the menus over all 480 lines (src/game/taller_view.cpp, after Duwang's): the console's 448
+// with the black bar, 7% taller, or as much wider too where there is room for it (16:9 wide; else as kMenusFill)
+enum MenuHeights : uint32_t { kMenusOriginal, kMenusFill, kMenusKeepShape };
+uint32_t& MenuHeight();
+constexpr float kMenuTall = 480.0f / 448.0f;
 // shadows in settings.toml: what casts a shadow of its own shape in battles (widescreen.cpp), characters or objects as bits
 enum Shadows : uint32_t { kShadowsNone, kShadowsCharacters, kShadowsObjects, kShadowsAll };
 uint32_t& DynamicShadows();
@@ -98,6 +104,8 @@ struct Mod {
 std::span<const Mod> Mods();
 bool Wo2NuWaInstalled();  // src/game/wo2_nuwa.cpp: its add-on pack loaded (the Mods entry mod_wo2_nuwa greyed without)
 bool Dw2LuBuInstalled();  // src/game/dw2_lubu.cpp: the same for mod_dw2_lubu
+bool LingQiInstalled(int host);   // src/game/lingqi.cpp: the same for mod_lingqi (host 0, Lu Bu), mod_lingqi_lu_xun (1)
+bool DongBaiAnyInstalled();   // src/game/dongbai.cpp: the same for mod_dongbai
 bool ZiluanInstalled();   // src/game/ziluan.cpp: the same for mod_ziluan
 bool HuTaoInstalled();    // src/game/hutao.cpp: the same for mod_hutao
 bool KafkaInstalled();    // src/game/kafka.cpp: the same for mod_kafka
@@ -109,6 +117,9 @@ inline bool ModPackMissing(const char* key) {
     return (!std::strcmp(key, "mod_wo2_nuwa") && !Wo2NuWaInstalled()) ||
            (!std::strcmp(key, "mod_wo2_nuwa_dw5") && !Wo2NuWaDw5Installed()) ||
            (!std::strcmp(key, "mod_dw2_lubu") && !Dw2LuBuInstalled()) ||
+           (!std::strcmp(key, "mod_lingqi") && !LingQiInstalled(0)) ||
+           (!std::strcmp(key, "mod_lingqi_lu_xun") && !LingQiInstalled(1)) ||
+           (!std::strcmp(key, "mod_dongbai") && !DongBaiAnyInstalled()) ||
            (!std::strcmp(key, "mod_ziluan") && !ZiluanInstalled()) ||
            (!std::strcmp(key, "mod_hutao") && !HuTaoInstalled()) ||
            (!std::strcmp(key, "mod_kafka") && !KafkaInstalled()) ||

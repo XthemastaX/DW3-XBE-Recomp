@@ -24,10 +24,9 @@
 #include "app/app.h"
 namespace dw3 {
 std::filesystem::path XlRunanFile(const char* name);   // src/game/lang_german.cpp
-void XlBeastTextureStale();                            // src/game/xl_items.cpp
-void XlLightTextureStale();                            // src/game/xl_warrior.cpp
 }
 #include "core/log.h"
+#include "game/own_pictures.h"
 #include "kernel/kernel.h"
 #include "kernel/memory.h"
 #include "xdk/hle.h"
@@ -105,7 +104,6 @@ int PlayerOf(uint32_t unit) {
 }
 
 // ---- drawing ----
-constexpr uint32_t kConvert = 0xD8B50;   // (TIM2 file, place, &next place, id, 1) -> the texture's TEX0 (edx:eax)
 constexpr uint32_t kSprite = 0xC9460;    // (sprite, tex0 lo, hi, x, y, z, u, v, w, h, blend, 0, 1)
 constexpr uint32_t kPacket = 0xC8B60;    // (packet, length in 16 bytes after its header)
 constexpr uint32_t kSend = 0xE7390;      // (list, packet, length in 16 bytes, 0, 0, 0)
@@ -116,8 +114,9 @@ constexpr uint32_t kNormal = 2, kAdd = 1;  // blend modes (table 0x2655C0: 0x44,
 // the HUD's depth: XL's own HUD text's (0xFFE3, 1 - z / 65536 = 0.0005: the band src/game/taller_view.cpp and the 16:9
 // extension treat as HUD, in front of 3D). 0x2000 was depth 0.875: behind models and not squeezed with the HUD in 16:9.
 constexpr uint32_t kZ = 0xFFE3;
-constexpr uint32_t kPlaceFirst = 16000;  // texture memory past what battles use (64 blocks a picture, then its palette)
-constexpr uint32_t kIdFirst = 0x290;     // texture ids past the game's
+// the grade and the messages: the hit count's own (0xFFE0, a little behind). Drawn before it and writing depth, in front
+// of it they cut off what they covered: the count's lower 20 lines were gone under PERFECT!!'s burst (the user 29 Dec 2026)
+constexpr uint32_t kComboZ = 0xFFE0;
 constexpr int kSpriteSize = 0xA0, kMaxSprites = 38;
 // the packets: the HUD's draw chain keeps PS2-style 28-bit addresses, so they live low, in .xlitem's spare memory
 // (tools/xl/items_xbe.py: + 0x29200 to + 0x30000, under XL's item pictures): player, buffer
@@ -126,22 +125,17 @@ static_assert(kPacketsAt + 4 * kPacketSize <= 0x5E2000, "past the spare memory")
 enum Pal { kGold, kLetters, kBurst, kStreak, kBalls, kPals };
 
 struct Textures {
-    bool tried = false, stale = true;
+    bool tried = false, ok = false, warned = false;
     std::vector<uint8_t> file[kPals];
-    uint32_t guest[kPals] = {};   // the files in guest memory
-    uint32_t tex0[kPals][2] = {}; // the converted textures' registers
-    uint32_t next = 0;            // guest dword for the converter's next place
+    uint32_t tex0[kPals][2] = {}; // the kept pictures' registers
     uint32_t packets[2][2] = {};  // player, buffer
 } g_tex;
 
 bool LoadFiles() {
     static uint32_t seen = 0;
-    if (dw3::PackChanged(seen)) {   // (a pack switched: its pictures read again)
-        g_tex.tried = false, g_tex.stale = true;
-        for (uint32_t& a : g_tex.guest) a = 0;
-    }
-    if (g_tex.tried) return g_tex.guest[0] != 0;
-    g_tex.tried = true;
+    if (dw3::PackChanged(seen)) g_tex.tried = false;   // (a pack switched: its pictures read again)
+    if (g_tex.tried) return g_tex.ok;
+    g_tex.tried = true, g_tex.ok = false;
     for (int i = 0; i < kPals; i++) {
         char name[32];
         std::snprintf(name, sizeof(name), "combo_%x.tm2", 0x116 + i);
@@ -152,34 +146,22 @@ bool LoadFiles() {
             return false;
         }
     }
-    for (int i = 0; i < kPals; i++) {
-        uint32_t size = uint32_t(g_tex.file[i].size() + 15) & ~15u;
-        g_tex.guest[i] = mem::AllocSystem(size, 64);
-        if (!g_tex.guest[i]) return false;
-        std::memcpy(::kernel::HostPtr(g_tex.guest[i]), g_tex.file[i].data(), g_tex.file[i].size());
-    }
-    g_tex.next = mem::AllocSystem(16, 16);
     for (auto& pl : g_tex.packets)
         for (auto& b : pl) b = kPacketsAt + uint32_t(&b - &g_tex.packets[0][0]) * kPacketSize;
-    return g_tex.next != 0;
+    return g_tex.ok = true;
 }
 
-// the five textures, once a battle (the battle's start may drop what textures were there)
-bool Ready(X86Context& ctx) {
+// the five pictures in their slots, looked at before each draw (src/game/own_pictures.cpp: a sprite whose picture is not
+// there is drawn as a white rectangle, so none is drawn then)
+bool Ready() {
     if (!LoadFiles()) return false;
-    if (!g_tex.stale) return true;
-    uint32_t place = kPlaceFirst;
-    for (int i = 0; i < kPals; i++) {
-        ::kernel::W32(g_tex.next, 0);
-        uint64_t t = ::kernel::CallGuest64(ctx, kConvert, {g_tex.guest[i], place, g_tex.next, kIdFirst + i, 1});
-        // as the game's own 0xD8410(lo, hi, 2) after each conversion
-        g_tex.tex0[i][0] = uint32_t(t);
-        g_tex.tex0[i][1] = (uint32_t(t >> 32) & 0x1FFFFFFF) | (2u << 29);
-        uint32_t n = ::kernel::R32(g_tex.next);
-        place = n > place ? n : place + 0x48;
+    for (uint32_t i = 0; i < kPals; i++) {
+        if (dw3::KeepPicture(dw3::OwnPicture::Combo, i, g_tex.file[i], g_tex.tex0[i])) continue;
+        if (!g_tex.warned) LOGW("combo: no room for picture %u, not shown for now", i);
+        g_tex.warned = true;
+        return false;
     }
-    g_tex.stale = false;
-    LOGI("combo: textures made (%u..%u)", kPlaceFirst, place);
+    g_tex.warned = false;
     return true;
 }
 
@@ -193,7 +175,7 @@ struct Batch {
         if (n >= kMaxSprites || alpha <= 0 || x1 <= x0 || y1 <= y0) return;
         uint32_t sp = packet + 0x10 + uint32_t(n) * kSpriteSize;
         ::kernel::CallGuest(ctx, kSprite,
-                            {sp, g_tex.tex0[pal][0], g_tex.tex0[pal][1], uint32_t(x0), uint32_t(y0), kZ, uint32_t(u),
+                            {sp, g_tex.tex0[pal][0], g_tex.tex0[pal][1], uint32_t(x0), uint32_t(y0), kComboZ, uint32_t(u),
                              uint32_t(v), uint32_t(w), uint32_t(h), blend, 0, 1});
         // the screen corners (the builder made them the texture's size)
         ::kernel::G<uint16_t>(sp + 0x80) = uint16_t(x0 << 4);
@@ -442,7 +424,7 @@ void Dw3XlComboHud(X86Context& ctx, uint8_t* base) {
     if (p == 0) ManiaLabel(ctx);
     Combo& s = g_combo[p];
     bool any = s.window > 0 || s.perfect_timer < kPerfectEnd || s.great_timer < kGreatEnd || s.good_timer < kGoodEnd;
-    if (!any || !Ready(ctx)) return;
+    if (!any || !Ready()) return;
     uint32_t buffer = ::kernel::R32(kBuffer) & 1;
     bool split = (::kernel::R32(kSplit) & 0x400) != 0;
     Batch b{ctx, g_tex.packets[p][buffer]};
@@ -541,14 +523,7 @@ void XlComboReset(uint32_t unit) {
     g_combo[p] = Combo{};
     g_perfects[p] = g_greats[p] = g_goods[p] = 0;
     if (p == 0) g_mania = Mania{};
-    g_tex.stale = true;
-    XlBeastTextureStale(), XlLightTextureStale();   // the next battle's unit may be at the same address
 }
-
-// the pause menu closed (src/game/soft_reset.cpp's 0x704F0 hook): its pages (the Preparation screen's code) load their
-// pictures into texture memory the combo display's sit in (the user 4 Dec: the combo grade showing the weapon pictures
-// or a white slate after a pause), so they are made again before the next draw
-void XlComboTexturesStale() { g_tex.stale = true; }
 
 // the battle's Perfects and Greats so far (XL's player bytes + 0x84 / + 0x85)
 void XlComboCounts(int p, int& perfects, int& greats) {
@@ -600,7 +575,7 @@ constexpr uint32_t kRecords = 0x547728, kRecordSize = 0x34, kScorePlayer = 0x547
 struct Score {
     bool tried = false, stale = true;
     std::vector<uint8_t> file;
-    uint32_t guest = 0, text = 0, next = 0;
+    uint32_t text = 0;
     uint32_t label[2] = {}, line[2] = {};
     int shown = 0;
 } g_score;
@@ -622,16 +597,12 @@ bool ScoreReady(X86Context& ctx) {
             g_score.file.clear();
             return false;
         }
-        g_score.guest = mem::AllocSystem(uint32_t(g_score.file.size() + 15) & ~15u, 64);
-        g_score.text = mem::AllocSystem(16, 16);
-        g_score.next = mem::AllocSystem(16, 16);
-        std::memcpy(::kernel::HostPtr(g_score.guest), g_score.file.data(), g_score.file.size());
+        if (!g_score.text) g_score.text = mem::AllocSystem(16, 16);
     }
-    if (g_score.file.empty() || !g_score.guest) return false;
+    if (g_score.file.empty() || !g_score.text ||
+        !dw3::KeepPicture(dw3::OwnPicture::ScoreLabel, 0, g_score.file, g_score.label))
+        return false;
     if (!g_score.stale) return true;
-    uint64_t t = ::kernel::CallGuest64(ctx, kConvert, {g_score.guest, 16200, g_score.next, kIdFirst + 5, 1});
-    g_score.label[0] = uint32_t(t);
-    g_score.label[1] = (uint32_t(t >> 32) & 0x1FFFFFFF) | (2u << 29);
     uint64_t l = ::kernel::CallGuest64(ctx, 0x8A120, {0x13});   // the separator lines' texture, as the screen's
     g_score.line[0] = uint32_t(l), g_score.line[1] = uint32_t(l >> 32);
     std::memset(::kernel::HostPtr(g_score.text), 0, 16);

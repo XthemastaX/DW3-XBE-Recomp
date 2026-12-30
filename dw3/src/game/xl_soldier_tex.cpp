@@ -151,5 +151,6 @@ void XlSoldierTexSync(bool battle) {
 void Dw3XlSoldierTexBattle(X86Context& ctx, uint8_t* base) {
     (void)ctx;
     (void)base;
+    dw3::xlbg::SquadsAtStart();   // the last word on the squads' sizes
     dw3::XlSoldierTexSync(true);
 }

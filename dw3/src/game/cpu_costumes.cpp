@@ -42,6 +42,10 @@ bool HuTaoAltInstalled();
 bool Wo2NuWaSecondInstalled();
 bool& KafkaOn();
 bool& RaidenOn();
+bool& LingQiOn(int host);
+bool LingQiInstalled(int host);   // src/game/lingqi.cpp: host 0 Lu Bu, 1 Lu Xun
+bool& DongBaiOn();   // src/game/dongbai.cpp
+bool DongBaiInstalled(int look);
 extern bool g_tactics_enemy;   // src/game/xl_costume_select.cpp: this battle's enemy is the Tactics Lu Bu
 
 namespace {
@@ -96,27 +100,29 @@ const char* ModelName(int c) {
            : c == 1  ? "Raiden Shogun (Genshin Impact)"
            : c == 11 ? "Ziluan (DW3 Remastered)"
            : c == 30 ? "Kafka (Zenless Zone Zero x Honkai: Star Rail)"
+           : c == 17 ? "Dong Bai (Dynasty Warriors 9)"
+           : c == 7  ? "Lu Ling Qi (Dynasty Tactics 2)"
            : c == 12 ? "Dynasty Warriors 2"
            : c == 40 ? "Warriors Orochi 2"
                      : nullptr;
 }
 bool Offers(int c, int look) {   // the officer has such a look at all
-    return look == kCpuTactics ? c == 12 || c == 13 : look == kCpuModel ? ModelName(c) != nullptr : look == kCpuModel2 ? c == 0 || c == 40 : true;
+    return look == kCpuTactics ? c == 12 || c == 13 : look == kCpuModel ? ModelName(c) != nullptr : look == kCpuModel2 ? c == 0 || c == 12 || c == 17 || c == 40 : true;
 }
 // why a look can't be worn now, or null
 const char* Missing(int c, int look) {
     if (look == kCpuTactics) return XlTacticsInstalled(c - 12) ? nullptr : "Xtreme Legends files not installed";
     if (!CpuIsModel(look)) return nullptr;
-    const bool in = look == kCpuModel2 ? (c == 40 ? Wo2NuWaSecondInstalled() : HuTaoAltInstalled()) : c == 0 ? HuTaoInstalled() : c == 1 ? RaidenInstalled() : c == 11 ? ZiluanInstalled() : c == 12 ? Dw2LuBuInstalled() : c == 30 ? KafkaInstalled() : Wo2NuWaInstalled();
+    const bool in = c == 7 ? LingQiInstalled(1) : c == 17 ? DongBaiInstalled(look == kCpuModel2) : look == kCpuModel2 ? (c == 12 ? LingQiInstalled(0) : c == 40 ? Wo2NuWaSecondInstalled() : HuTaoAltInstalled()) : c == 0 ? HuTaoInstalled() : c == 1 ? RaidenInstalled() : c == 11 ? ZiluanInstalled() : c == 12 ? Dw2LuBuInstalled() : c == 30 ? KafkaInstalled() : Wo2NuWaInstalled();
     if (!in) return "pack not installed";
-    const bool on = c == 0 ? HuTaoOn() : c == 1 ? RaidenOn() : c == 11 ? ZiluanOn() : c == 12 ? Dw2LuBuOn() : c == 30 ? KafkaOn() : Wo2NuWaOn();
+    const bool on = c == 7 ? LingQiOn(1) : c == 17 ? DongBaiOn() : c == 0 ? HuTaoOn() : c == 1 ? RaidenOn() : c == 11 ? ZiluanOn() : c == 12 ? (look == kCpuModel2 ? LingQiOn(0) : Dw2LuBuOn()) : c == 30 ? KafkaOn() : Wo2NuWaOn();
     return on ? nullptr : "switched off in Character models";
 }
 std::string LookName(int c, int look) {
     if (look == kCpuAlternate) return "Alternate colour";
     if (look == kCpuTactics) return "Dynasty Tactics outfit";
     if (look == kCpuModel) return ModelName(c);
-    if (look == kCpuModel2) return c == 40 ? "Warriors Orochi 2, second colour" : "Hu Tao, Cherries Snow-Laden";
+    if (look == kCpuModel2) return c == 12 ? "Lu Ling Qi (Dynasty Tactics 2)" : c == 17 ? "Dong Bai, plaid dress" : c == 40 ? "Warriors Orochi 2, second colour" : "Hu Tao, Cherries Snow-Laden";
     return "Default";
 }
 uint32_t Row(uint32_t c) { return 0x21B140 + 0x120 * c; }
@@ -213,7 +219,7 @@ uint8_t WarriorCostume(uint32_t p) {
     const uint8_t picked = G<uint8_t>(pl + 0x77);
     if (xlbg::System() || c >= kOfficers || (c == 12 && g_tactics_enemy)) return picked;
     const int l = g_guard[c];
-    return l == kCpuTactics ? 2 : l == kCpuModel ? (c == 12 ? 3 : 2) : l == kCpuModel2 ? 3 : picked;
+    return l == kCpuTactics ? 2 : l == kCpuModel ? (c == 12 ? 3 : 2) : l == kCpuModel2 ? (c == 12 ? 4 : 3) : picked;
 }
 
 // the loaded stage's roster has the officer for the CPU: in use and not a player's own record

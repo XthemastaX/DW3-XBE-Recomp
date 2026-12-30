@@ -17,6 +17,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "game/own_pictures.h"
 #include "game/xl_bodyguards.h"
 #include "app/app.h"
 namespace dw3 {
@@ -914,13 +915,10 @@ void Dw3XlDrum(X86Context& ctx, uint8_t* base) {
 namespace {
 constexpr uint32_t kMapBlock = 0x423A80, kMapBlockSize = 0x17650, kHorses = 0x221710, kHorseSize = 0x230;
 constexpr uint32_t kBhPackets = 0x63C000, kBhPacketSize = 0xC0;   // low memory (28-bit draw chain): Xtreme menu rows' spare
-// its place in texture memory, past the combo display's: under 16384, as the game looks a picture up by 14 bits (0xEBA50)
-constexpr uint32_t kBhPlace = 16180, kBhId = 0x297;
-static_assert(kBhPlace < 0x4000);
 struct Beast {
     bool tried = false;
-    uint32_t file = 0, next = 0, scratch = 0, tex[2] = {};
-    uint32_t battle_unit[2] = {};   // the texture is made once a battle (texture memory is the battle's)
+    std::vector<uint8_t> file;
+    uint32_t scratch = 0, tex[2] = {};   // tex: the kept picture's register (src/game/own_pictures.cpp)
     bool show[2] = {};
 } g_bh;
 
@@ -941,7 +939,7 @@ void WholeBeastStar(std::vector<char>& d) {
     LOGI("items: Beast Harness star of an older Setup made whole");
 }
 
-bool BeastTexture(X86Context& ctx, uint32_t p, uint32_t unit) {
+bool BeastTexture() {
     if (!g_bh.tried) {
         g_bh.tried = true;
         std::ifstream f(dw3::XlRunanFile("beast_icon.tm2"), std::ios::binary);
@@ -951,18 +949,10 @@ bool BeastTexture(X86Context& ctx, uint32_t p, uint32_t unit) {
             return false;
         }
         WholeBeastStar(d);
-        g_bh.file = mem::AllocSystem(uint32_t(d.size() + 15) & ~15u, 64);
-        g_bh.next = mem::AllocSystem(16, 16);
         g_bh.scratch = mem::AllocSystem(64, 16);
-        std::memcpy(::kernel::HostPtr(g_bh.file), d.data(), d.size());
+        g_bh.file.assign(d.begin(), d.end());
     }
-    if (!g_bh.file) return false;
-    if (g_bh.battle_unit[p] != unit) {
-        uint64_t t = ::kernel::CallGuest64(ctx, 0xD8B50, {g_bh.file, kBhPlace, g_bh.next, kBhId, 1});
-        g_bh.tex[0] = uint32_t(t), g_bh.tex[1] = (uint32_t(t >> 32) & 0x1FFFFFFF) | (2u << 29);
-        g_bh.battle_unit[p] = unit;
-    }
-    return true;
+    return !g_bh.file.empty() && g_bh.scratch && dw3::KeepPicture(dw3::OwnPicture::BeastStar, 0, g_bh.file, g_bh.tex);
 }
 
 float Fl(uint32_t a) { return ::kernel::G<float>(a); }
@@ -988,13 +978,11 @@ void BeastStar(X86Context& ctx, uint32_t p, uint32_t zoom, float cx, float cy, i
 }
 }  // namespace
 namespace dw3 {
-// the pause menu closed: the Beast Harness marker made again (as the combo display's, src/game/xl_combo.cpp)
-void XlBeastTextureStale() { g_bh.battle_unit[0] = g_bh.battle_unit[1] = 0; }
 // player p's star on a big map (its block, already placed) into a draw chain
 void XlBeastOnBigMap(X86Context& ctx, uint32_t blk, uint32_t chain, uint32_t p, uint32_t unit) {
     const uint32_t horse = p < 2 ? LastHorse(unit) : 0;
     const int alpha = int(::kernel::G<uint8_t>(blk + 0x1760C)) * 128 / 30;
-    if (!horse || alpha <= 0 || !BeastTexture(ctx, p, unit)) return;
+    if (!horse || alpha <= 0 || !BeastTexture()) return;
     const uint32_t zoom = ::kernel::G<uint8_t>(blk + 0x1760F) * 0x3C;
     const float cx = Fl(0x23ACC0 + zoom) * Fl(horse + 0x160) + Fl(0x23ACDC + zoom) + Fl(blk + 0x10);
     const float cy = Fl(0x23ACC4 + zoom) * (80000.0f - Fl(horse + 0x168) + Fl(blk + 0x1C) * 500.0f) + Fl(0x23ACE0 + zoom) - Fl(blk + 0x14);
@@ -1016,7 +1004,7 @@ void Dw3XlBeastFill(X86Context& ctx, uint8_t* base) {
     const uint32_t horse = ::kernel::G<uint8_t>(blk + 0x14C71) ? LastHorse(unit) : 0;
     if (!horse) return;
     const float dx = Fl(horse + 0x160) - Fl(blk), dz = Fl(horse + 0x168) - Fl(blk + 8), d2 = dx * dx + dz * dz;
-    if (d2 >= 25e6f || !BeastTexture(ctx, p, unit)) return;
+    if (d2 >= 25e6f || !BeastTexture()) return;
     uint32_t zoom = ::kernel::G<uint8_t>(blk + 0x1760F) * 0x3C, fade = ::kernel::G<uint8_t>(blk + 0x1760C);
     uint32_t v = g_bh.scratch, out = g_bh.scratch + 16;
     ::kernel::G<float>(v) = dx * Fl(0x23ACC8 + zoom);

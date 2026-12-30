@@ -46,6 +46,12 @@ call = "Dw3HuTaoHips"
 [[hook]]  # ... the Raiden Shogun's (src/game/raiden.cpp)
 at = 0x74C79
 call = "Dw3RaidenHips"
+[[hook]]  # ... Lu Ling Qi's, and her hands' grips (src/game/lingqi.cpp)
+at = 0x74C79
+call = "Dw3LingQiHips"
+[[hook]]  # ... Dong Bai's (src/game/dongbai.cpp)
+at = 0x74C79
+call = "Dw3DongBaiHips"
 [[hook]]  # all of an actor's local matrices made: Hu Tao's hands onto the staff (src/game/hutao.cpp)
 at = 0x74CC8
 call = "Dw3HuTaoGrip"
@@ -73,12 +79,21 @@ call = "Dw3HuTaoReachTrail"
 [[hook]]  # ... the Raiden Shogun's
 at = 0x16058
 call = "Dw3RaidenReachThings"
+[[hook]]  # ... Lu Ling Qi's
+at = 0x16058
+call = "Dw3LingQiReachThings"
 [[hook]]
 at = 0x16235
 call = "Dw3RaidenReachUnits"
 [[hook]]
+at = 0x16235
+call = "Dw3LingQiReachUnits"
+[[hook]]
 at = 0x857C8
 call = "Dw3RaidenReachTrail"
+[[hook]]
+at = 0x857C8
+call = "Dw3LingQiReachTrail"
 [[hook]]  # the weapon box copied and stretched, its three readers: to the katana's tip for Kafka (src/game/kafka.cpp)
 at = 0x16166
 call = "Dw3KafkaReachThings"
@@ -190,6 +205,18 @@ call = "Dw3RaidenScene"
 [[hook]]
 at = 0x61F10
 call = "Dw3RaidenScene"
+[[hook]]  # ... Lu Ling Qi's (src/game/lingqi.cpp)
+at = 0x615F0
+call = "Dw3LingQiScene"
+[[hook]]
+at = 0x61F10
+call = "Dw3LingQiScene"
+[[hook]]  # ... Dong Bai's (src/game/dongbai.cpp)
+at = 0x615F0
+call = "Dw3DongBaiScene"
+[[hook]]
+at = 0x61F10
+call = "Dw3DongBaiScene"
 [[hook]]  # Hu Tao wearing: the dragon spears named Staff of Homa on her pages, three draws (src/game/hutao.cpp)
 at = 0x2BAD6
 call = "Dw3HuTaoNamesPage"
@@ -223,6 +250,12 @@ call = "Dw3HuTaoNamesSend"
 [[hook]]
 at = 0x7DCEF
 call = "Dw3HuTaoNamesSend"
+[[hook]]  # a 2D piece about to be drawn: the menus over the whole height (Duwang)
+at = 0x55B30
+call = "Dw3MenuPiece"
+[[hook]]  # ... and drawn
+at = 0x5635B
+call = "Dw3MenuPieceDone"
 [[hook]]  # SetViewport call in the battle render loop: also marks a battle frame
 at = 0x70D6F
 call = "Dw3TallerBattleViewport"
@@ -2032,6 +2065,14 @@ call = "Dw3XlTacticsSlot"
 [[hook]]  # the carousel turning (0x377D0; every cursor move): the active slot leaves the Tactics stop
 at = 0x377D0
 call = "Dw3XlTacticsTurn"
+[[hook]]  # button 8 pressed, its sound next: none while the stop ignores the press
+at = 0x37F19
+call = "Dw3XlTacticsHeld"
+on_true = 0x38059
+[[hook]]  # button 4 pressed, its sound next: the same
+at = 0x37F8D
+call = "Dw3XlTacticsHeld"
+on_true = 0x38059
 [[hook]]  # button 8 pressed (its sound played; esi slot, edi cursor): Lu Bu / Sun Shang Xiang stop on Tactics
 at = 0x37F25
 call = "Dw3XlTacticsPrev"
@@ -2546,6 +2587,10 @@ call = "Dw3ModGuardianMerit"
 at = 0x159F2
 call = "Dw3NoTurnlock"
 on_true = 0x15A22
+[[hook]]  # Mods screen: no deadlocks between players, both stagger (src/game/mods.cpp)
+at = 0x15E4A
+call = "Dw3NoPlayerDeadlock"
+on_true = 0x15FCE
 [[hook]]  # Mods screen: True Musou finisher for generic officers, relinked in their command tables (src/game/mods.cpp)
 at = 0x69BD9
 call = "Dw3NpcTrueMusou"
