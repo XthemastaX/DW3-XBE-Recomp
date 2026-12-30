@@ -7,6 +7,11 @@ the content of **Xtreme Legends** ported over from the PS2. It runs as a normal 
 > No game files are included. You need your own disc images: Dynasty Warriors 3 (USA, Xbox) and, optionally,
 > Dynasty Warriors 3: Xtreme Legends (USA, PS2). The setup does the rest.
 
+> [!TIP]
+> **Have an Xtreme Legends save on the PS2?** Bring it over with **Gate Captain**'s
+> [PS2 save converter](https://github.com/GateCaptainDW4/dw3-recomp-save-converter), a separate tool. It works with
+> saves from the USA version and is still in beta, so back up your saves first.
+
 ## Highlights
 
 - **Xtreme Legends on top of the Xbox game:** its stages, Musou stories, challenges, items, bodyguards, 5th weapons
