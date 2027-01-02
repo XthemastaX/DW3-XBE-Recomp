@@ -46,6 +46,7 @@ void KafkaSkeleton(uint32_t entry, uint32_t ini);              // src/game/kafka
 void RaidenSkeleton(uint32_t entry, uint32_t ini);             // src/game/raiden.cpp: Guan Yu's Raiden Shogun costume
 void LingQiSkeleton(uint32_t entry, uint32_t type, uint32_t ini);   // src/game/lingqi.cpp
 void DongBaiSkeleton(uint32_t entry, uint32_t ini);   // src/game/dongbai.cpp
+void GuinaifenSkeleton(uint32_t entry, uint32_t ini);   // src/game/guinaifen.cpp
 bool LingQiStockFile(uint32_t c, bool face, uint32_t& file, uint32_t& at, uint32_t& size);
 void Wo2NuWaActor(uint32_t unit, uint32_t player);
 void CostumeMirrorStart(uint32_t type, int player, const uint32_t* files, const uint32_t* at, const uint32_t* size,
@@ -293,6 +294,7 @@ void Dw3XlTacticsSkeleton(X86Context& ctx, uint8_t* base) {
         if (type == 1) dw3::RaidenSkeleton(i, R32(0x3AF770 + 0x90 * i + 0x8C));
         dw3::LingQiSkeleton(i, type, R32(0x3AF770 + 0x90 * i + 0x8C));
         if (type == 17) dw3::DongBaiSkeleton(i, R32(0x3AF770 + 0x90 * i + 0x8C));
+        if (type == 19) dw3::GuinaifenSkeleton(i, R32(0x3AF770 + 0x90 * i + 0x8C));
         dw3::CostumeMirrorSkeleton(i, type, R32(0x3AF770 + 0x90 * i + 0x8C));   // a mirror match's second slot
         int k = type == 0xC ? 0 : type == 0xD ? 1 : -1;
         if (k < 0 || !g_tactics[k].on || g_tactics[k].ini_data.empty()) continue;

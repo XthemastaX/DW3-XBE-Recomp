@@ -11,7 +11,7 @@
 //
 // Cry: when a battle ends, 0x71511 starts the jingle and 0x7151E then stops every sound there is (0x18900, no such call
 // on the PS2, 0x142718), the player's cry among them. The voices' buffers are left out of that: in split screen too, player
-// 2's (kind 15) as well.
+// 2's (kind 15) as well, and the lines of whoever else a person plays (X, 27 Dec 2026).
 //
 // Split screen: every sound with a place is 20 dB down at best there, right beside it, and 36 at 2000 (0x18110), where a battle
 // for one has it 3 to 17 down. So they go by a battle for one's rule, from the camera that hears them best (X, 27 Dec 2026: the
@@ -65,6 +65,7 @@ void Note(const char* what, uint32_t kind, uint32_t sound, float dist) {
 namespace dw3 {
 bool PlayedVoice();   // played_voice.cpp: the shout of a character a person plays
 bool PlayedLine(uint32_t slot);   // ... a buffer of the CPU's voices has such a one's
+bool GuardEye(uint32_t p, float eye[3], float target[3], uint32_t& unit);   // four_views.cpp: a bodyguard's screen, its camera
 bool& Ps2SoundRange() { return g_range; }        // mod_ps2_sound_range in settings.toml (src/game/mods.cpp)
 bool& OffscreenSounds() { return g_offscreen; }  // mod_offscreen_sounds
 bool& DefeatCry() { return g_cry; }              // mod_defeat_cry
@@ -131,10 +132,16 @@ namespace dw3 {
 int32_t SplitSoundLevel(uint32_t kind, uint32_t sound, uint32_t pos) {
     float best = -10000.0f;
     const float at[3] = {F(pos), F(pos + 4), F(pos + 8)};
-    for (uint32_t v = 0; v < 2; v++) {
+    for (uint32_t v = 0; v < 4; v++) {
         float eye[3], target[3];
-        const uint32_t camera = kCamera + v * kCameraSize, unit = ::kernel::R32(kPlayer + v * kControlSize);
-        for (uint32_t i = 0; i < 3; i++) eye[i] = F(camera + kEye + i * 4), target[i] = F(camera + kTarget + i * 4);
+        uint32_t unit = 0;
+        if (v < 2) {
+            const uint32_t camera = kCamera + v * kCameraSize;
+            for (uint32_t i = 0; i < 3; i++) eye[i] = F(camera + kEye + i * 4), target[i] = F(camera + kTarget + i * 4);
+            unit = ::kernel::R32(kPlayer + v * kControlSize);
+        } else if (!GuardEye(v - 2, eye, target, unit)) {
+            continue;
+        }
         const float dx = at[0] - eye[0], dy = at[1] - eye[1], dz = at[2] - eye[2];
         const float away = std::sqrt(dx * dx + dy * dy + dz * dz), flat = std::sqrt(dx * dx + dz * dz);
         if (!std::isfinite(away)) continue;
@@ -149,6 +156,23 @@ int32_t SplitSoundLevel(uint32_t kind, uint32_t sound, uint32_t pos) {
         best = std::max(best, level);
     }
     return best <= -10000.0f ? -10000 : std::min(int32_t(best) - KindQuieter(kind, sound), 0);
+}
+
+// The shout of a revive (guard_players.cpp), the messages' own of "I defeated an Officer!". Those play 15 dB down whatever the
+// battle (0x187AE), which was above split screen's quiet sounds and is below them now (X, 27 Dec 2026: "really quiet now"). This
+// one is as far above a weapon close by as it was then; the messages stay as in a battle for one
+void ReviveShout(X86Context& ctx) {
+    constexpr uint32_t kShout = 10, kNote = 0x3C, kVolume = 0x16FD41;
+    constexpr int32_t kLevel = -300;
+    ::kernel::CallGuest(ctx, 0x1A100, {0, kShout, 0x7F, 0x40, kNote});
+    const uint32_t sound = ::kernel::CallGuest(ctx, 0x16EF0, {0, kShout, kNote}), slots = ::kernel::R32(kSlots);
+    if (!slots) return;
+    ctx.ecx = kSound;
+    const uint32_t n = std::min(::kernel::CallGuest(ctx, kBuffers, {0}), 16u);
+    for (uint32_t i = 0; i < n; i++) {
+        const uint32_t s = slots + i * 0x18;
+        if (::kernel::R32(s + 0x10) && ::kernel::R32(s + 4) == sound) ::kernel::CallGuest(ctx, kVolume, {::kernel::R32(s), uint32_t(kLevel)});
+    }
 }
 }  // namespace dw3
 

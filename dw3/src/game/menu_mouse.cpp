@@ -17,6 +17,8 @@
 namespace dw3 {
 
 bool& XlMode();   // src/game/xl_mode.cpp
+bool& GuardPlayers();   // src/game/guard_players.cpp: three and four players on
+bool RankPageTurn(X86Context& ctx);   // src/game/xl_rank_pages.cpp
 
 namespace {
 
@@ -632,7 +634,8 @@ static void OptionsArrow(X86Context& ctx, uint32_t sprite) {
 
 // [[hook]] at 0x9F320, Ranking's input: pointing at a stage (9 rows 28 apart from line 128; +0x28F8 the stages, +0x295C
 // the first shown, +0x2960 the cursor among them; the first 3 categories have them) shows its records, a click on the
-// arrows over and under them scrolls, one on the arrows beside the category (+0x2958) or on its name turns to another
+// arrows over and under them scrolls, one on the arrows beside the category (+0x2958) or on its name turns to another, one on the
+// label under it to the records for another number of players
 void Dw3MouseRanking(X86Context& ctx, uint8_t* base) {
     (void)base;
     static MenuHover hover;
@@ -658,6 +661,9 @@ void Dw3MouseRanking(X86Context& ctx, uint8_t* base) {
         W32(m + 0x1D20, back ? 0x70 : 0x71), W32(m + 0x1D24, 0), W32(m + 0x1D28, 0x10), W32(m + 0x1AE0, 0xB);
         W32(m + 0x2958, back ? (cat + n - 1) % n : (cat + 1) % n);
         Sound(ctx, 1);
+    } else if (!stages && GuardPlayers() && y >= 74 && y < 112 && x >= 294 && x < 614) {
+        input::MenuClickTaken();
+        if (clicked) RankPageTurn(ctx);   // (xl_rank_pages.cpp)
     } else if (stages && x >= 160 && x < 236 && ((y >= 110 && y < 128 && top > 0) || (y >= 380 && y < 404 && top + 9 < all))) {
         input::MenuClickTaken();
         if (!clicked) return;
@@ -761,6 +767,52 @@ void Dw3MouseChallenge(X86Context& ctx, uint8_t* base) {
     Sound(ctx, 0);
     ctx.edi = uint32_t(at);
     W32(0x371BC0, ctx.edi), W32(0x371B44, ctx.edi), W32(0x371BB8, 0);
+}
+
+// ---- the Musou play data list (LOAD GAME and saving, 0xD5980; src/game/xl_save_list.cpp its rows) ----
+
+// [[hook]] at 0xD59D6, the list before its buttons (edi the cursor, 0x597BCC too; 0x597BAC its row on the screen, 0x597BC4
+// how many slots; saving (0x597BC0 1) is the list while ebx is 0): three rows from line 58, 116 apart. Pointing at one
+// selects it, a click on the arrows left of them scrolls by one. Only a click on the chosen slot is the A button: one on
+// another row selects that, one elsewhere does nothing. After the wheel or the keys moved the cursor, the pointer has to
+// leave its place by a little first: the wheel shakes the mouse, and the list would never get past the row under it
+void Dw3MousePlayData(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    constexpr uint32_t kCursor = 0x597BCC, kRow = 0x597BAC;
+    static MenuHover hover;
+    static uint32_t last = 0;
+    static bool rests = false;
+    static float from_x = 0, from_y = 0;
+    const uint32_t saving = R32(0x597BC0), count = R32(0x597BC4), cursor = ctx.edi, row = R32(kRow);
+    if (saving > 1 || (saving && ctx.ebx) || R32(0x3A5CEC) != 0) return;
+    const uint64_t before = hover.seen;
+    float x, y;
+    bool clicked = false;
+    if (!hover.At(kMenuCentred, x, y, clicked)) return;
+    if (cursor >= count || row > cursor) return;
+    if (hover.seen - before > 300 || cursor != last) rests = true, from_x = x, from_y = y;   // just opened, or a button
+    last = cursor;
+    float mx, my;
+    bool moved = hover.Moved(kMenuCentred, mx, my);
+    if (rests && std::abs(x - from_x) + std::abs(y - from_y) >= 10) rests = false, moved = true;
+    const uint32_t first = cursor - row;
+    uint32_t to = cursor, to_row = row;
+    if (x >= 28 && x < 60 && ((y >= 120 && y < 158) || (y >= 322 && y < 360))) {
+        input::MenuClickTaken();
+        if (!clicked) return;
+        if (y < 200 ? first > 0 : first + 3 < count) to = y < 200 ? cursor - 1 : cursor + 1;
+    } else {
+        const int at = Cell(x, y, 60, 58, 560, 116, 1, 3);
+        if (uint32_t(at) == row) return;
+        if (at < 0 || first + uint32_t(at) >= count || !moved || rests) input::MenuClickTaken();
+        if (at < 0 || first + uint32_t(at) >= count || (!clicked && (!moved || rests))) return;
+        to_row = uint32_t(at), to = first + to_row;
+    }
+    Keep keep(ctx);
+    Sound(ctx, to == cursor ? 4 : 0);   // (4: the end of the list, as its buttons)
+    ctx.edi = last = to;
+    W32(kCursor, to);
+    W32(kRow, to_row);
 }
 
 // ---- Unit Info ----

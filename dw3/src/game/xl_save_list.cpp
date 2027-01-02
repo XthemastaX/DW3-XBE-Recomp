@@ -47,6 +47,7 @@ constexpr uint8_t kVersion = 1;
 uint8_t g_mode[kSlots] = {};   // 0 saved before the modes (ORIGINAL), 1 ORIGINAL, 2 XTREME
 
 constexpr uint32_t kSlotChosen = 0x597BB4;
+constexpr uint32_t kStockNames = 0x596B70;   // the Xbox's names' picture, its TEX0
 constexpr uint32_t kFirstId = 0x36;   // after the screen's 30 pictures (ids 0x18-0x35)
 enum { kNames, kModes, kPalace, kPics };
 const char* const kFiles[kPics] = {"save_list_names.tm2", "save_list_modes.tm2", "save_list_ru_nan.tm2"};
@@ -150,7 +151,13 @@ void Dw3XlSaveListRow(X86Context& ctx, uint8_t* base) {
     (void)base;
     if (!dw3::XlMode() || !g_pics.ok) return;
     const uint32_t rec = ::kernel::R32(ctx.ebp - 0x34), pk = ::kernel::R32(ctx.ebp - 0x30);
-    if (!rec || !pk || !::kernel::R32(rec)) return;   // NO DATA: the number stays
+    if (!pk) return;
+    // the game gives a row its names' picture once, as the screen opens, and a row's packets then go from slot to slot:
+    // its own back first, or the next slot there reads its name's place from XL's (the user's captures, 1 Jan 2027)
+    const uint32_t name = pk + 0xFE0;
+    ::kernel::W32(name + 0x60, ::kernel::R32(kStockNames));
+    ::kernel::W32(name + 0x64, ::kernel::R32(kStockNames + 4));
+    if (!rec || !::kernel::R32(rec)) return;   // NO DATA: the number stays
     const uint32_t id = ::kernel::R32(rec + 0x24), map = ::kernel::R32(rec + 0x20);
     const bool xtreme = id < kSlots && g_mode[id] == 2;
     // the label over the number's place ("%02d" at x + 0x56, y + 0x10, 24 x 24 glyphs): from 14 left of it, clear of
@@ -161,8 +168,7 @@ void Dw3XlSaveListRow(X86Context& ctx, uint8_t* base) {
     Hide(pk + 0x1620);
     if (!xtreme || map > 22) return;
     if (int r = NameRow(map); r >= 0) {   // the name: x + 0x1A0, y + 0x18 (0xD4537)
-        const uint32_t p = pk + 0xFE0;
-        Sprite(p, g_pics.tex[kNames], ::kernel::G<uint16_t>(p + 0x80) >> 4, ::kernel::G<uint16_t>(p + 0x82) >> 4,
+        Sprite(name, g_pics.tex[kNames], ::kernel::G<uint16_t>(name + 0x80) >> 4, ::kernel::G<uint16_t>(name + 0x82) >> 4,
                152, 24, r * 24);
     }
     if (map == 0) {   // Ru Nan's night palace for the Yellow Turbans' camp

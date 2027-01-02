@@ -34,6 +34,32 @@ void SharpTextApply();   // the setting as it is now, to the renderer
 bool& HighRefresh();       // high_refresh in settings.toml: pictures drawn between the game's own 60 frames, at the screen's rate
 void HighRefreshApply();   // the setting as it is now, to the renderer
 bool& ShowFps();           // show_fps in settings.toml: the frame rate in the picture's top left corner (F4)
+int TeamSelect();         // ... its second character select is on the screen: 1 player 3 picks, 2 player 4, 3 player 2 for the AI, + 3 all alone
+bool GuardFree();         // ... everyone for themselves
+int GuardWinner();        // ... and player 3 or 4 just won it, once
+bool GuardTeams();        // Versus Mode two against two: who is beaten stays out (guard_versus.cpp)
+bool& GuardPlayers();     // F2: controllers without a character play the bodyguards (guard_players.cpp)
+bool PlayerMark(uint32_t quarter, uint32_t player, float& x, float& y, int& way);   // three or four screens: a player's marker
+int ChallengeJoin(int k);        // the select of a challenge for up to four: player 3 + k: 0 nothing, 1 can press Start, 2 has joined
+// a challenge for two to four: 1 Endurance's battle, 2 the results, 3 Xtreme's end screen; kind 0 Endurance, 1 Speed Demon, 2 Combo
+// Mania; everyone's K.O.s or points, -1 nobody (guard_challenge.cpp)
+int ChallengeTeam(int kos[4], int& kind);
+int ChallengeWon();      // ... who won Speed Demon or Combo Mania: 1 to 4, 5 a draw, 0 nobody (yet)
+int ChallengeWinner();   // ... the same, once
+int ChallengeBack(uint32_t p);   // a challenge for two: seconds until player p is back, 0 it isn't down (guard_challenge.cpp)
+int ScreenBack(uint32_t quarter);   // ... seconds until the character on that quarter is back, 0 it is there (four_views.cpp)
+int ScreenPlayer(uint32_t quarter);   // ... and which player that is
+int& AutoPlayers();       // F2, for tests: the demo's AI plays player 1 (1), player 2 (2) or both (3) (guard_auto.cpp)
+bool& AutoUnbeaten();     // ... and they keep 1 life
+bool AutoShown(uint32_t p);   // ... player p (0, 1) right now
+bool AutoTwo();           // ... in a two player battle
+bool FourScreens();       // three or four screens are up (four_views.cpp)
+bool MapMiddle();         // ... four: the map is where they meet
+bool ChallengeBridge();   // the challenge is Balancing Act (guard_challenge.cpp)
+bool ScreenAuto(uint32_t quarter);   // ... its controller is left alone, the AI plays the character
+int ReviveState(uint32_t person, int& seconds, float& part, int& by);   // guard_players.cpp
+bool BattleWide();        // taller_view.cpp
+bool& KeyboardAlone();    // ... and the keyboard has controller 1 to itself
 bool& SoftReset(); // soft_reset in settings.toml: Back + Start quits a battle / restarts
 bool& MouseBowAim(); // mouse_bow_aim in settings.toml: the mouse aims player 1's bow (src/game/bow_aim.cpp)
 bool& CameraStick(); // camera_stick in settings.toml: the right stick turns the battle camera (src/game/camera_stick.cpp)
@@ -102,10 +128,13 @@ struct Mod {
     bool* on;
 };
 std::span<const Mod> Mods();
+// the Mods page's section for everything about two to four people (X, 1 Jan 2027)
+inline constexpr char kMultiplayer[] = "Multiplayer (2 to 4 players)";
 bool Wo2NuWaInstalled();  // src/game/wo2_nuwa.cpp: its add-on pack loaded (the Mods entry mod_wo2_nuwa greyed without)
 bool Dw2LuBuInstalled();  // src/game/dw2_lubu.cpp: the same for mod_dw2_lubu
 bool LingQiInstalled(int host);   // src/game/lingqi.cpp: the same for mod_lingqi (host 0, Lu Bu), mod_lingqi_lu_xun (1)
 bool DongBaiAnyInstalled();   // src/game/dongbai.cpp: the same for mod_dongbai
+bool GuinaifenInstalled();    // src/game/guinaifen.cpp: the same for mod_guinaifen
 bool ZiluanInstalled();   // src/game/ziluan.cpp: the same for mod_ziluan
 bool HuTaoInstalled();    // src/game/hutao.cpp: the same for mod_hutao
 bool KafkaInstalled();    // src/game/kafka.cpp: the same for mod_kafka
@@ -120,6 +149,7 @@ inline bool ModPackMissing(const char* key) {
            (!std::strcmp(key, "mod_lingqi") && !LingQiInstalled(0)) ||
            (!std::strcmp(key, "mod_lingqi_lu_xun") && !LingQiInstalled(1)) ||
            (!std::strcmp(key, "mod_dongbai") && !DongBaiAnyInstalled()) ||
+           (!std::strcmp(key, "mod_guinaifen") && !GuinaifenInstalled()) ||
            (!std::strcmp(key, "mod_ziluan") && !ZiluanInstalled()) ||
            (!std::strcmp(key, "mod_hutao") && !HuTaoInstalled()) ||
            (!std::strcmp(key, "mod_kafka") && !KafkaInstalled()) ||
@@ -132,12 +162,12 @@ struct NpcChar {
     const char* name;
 };
 std::span<const NpcChar> NpcChars();
-bool& NpcOn(int player);  // npc_on / npc_on_p2 in settings.toml
+bool& NpcOn(int player);  // npc_on / npc_on_p2 in settings.toml; 2, 3: players 3 and 4, the Warrior bodyguards (guard_npc.cpp)
 bool& NpcWeapon();        // npc_weapon: the CPU's weapon for that character
 bool& NpcVoice();         // npc_voice: the CPU's voice lines
 bool& NpcClone();         // npc_clone: a top weapon gives the closest playable moveset
 uint32_t& NpcMotion();    // npc_motion: 0 the player's moveset variation, 1 the CPU officers', 2 the troops'
-uint32_t& GuardStrength();  // guard_strength: bodyguards as strong as their player: 0 off, 2 always (guard_strength.cpp)
+uint32_t& GuardStrength();  // guard_strength: bodyguards as strong as their player: 0 off, 1 played by a person, 2 always (guard_strength.cpp)
 uint32_t& DrawDistance();  // draw_distance: 0 the game's, 1 medium, 2 highest
 uint32_t& NpcCharacter(int player);  // npc_character / npc_character_p2: its id
 // button icons (src/game/button_icons.cpp): Xbox or PlayStation button pictures in the HUD and menus

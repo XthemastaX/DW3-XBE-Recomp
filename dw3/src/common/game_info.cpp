@@ -23,7 +23,7 @@ const app::GameInfo app::kGame = {
     .log = "dw3",                        // log file prefix
     .settings = "settings.toml",          // settings file beside the exe
     .splash = L"splash",                  // optional splash.png or splash.bmp beside the exe
-    .missing = L"Put the game in the assets folder: its disc image (.iso), or default.xbe with its folders beside it.",
+    .missing = L"The game is not set up yet. Run Setup.bat in the game's folder first: it asks for your disc images and gets the game ready.",
     .images = {{"default.xbe", "DW3"}},  // each recompiled xbe and its exe, for title launches
     .options = [] {  // game settings kept in the settings file, then each mod of the Mods screen
         std::vector<app::Option> v = {{"widescreen_hud_edges", &dw3::HudEdges(), nullptr}, {"menu_height", nullptr, &dw3::MenuHeight()}, {"high_refresh", &dw3::HighRefresh(), nullptr}, {"show_fps", &dw3::ShowFps(), nullptr}, {"shadows", nullptr, &dw3::DynamicShadows()}, {"shadow_quality", nullptr, &dw3::ShadowQuality()}, {"sharp_text", &dw3::SharpText(), nullptr}, {"xl_mode", &dw3::XlMode(), nullptr},
@@ -58,6 +58,8 @@ const app::GameInfo app::kGame = {
                            {"draw_distance", nullptr, &dw3::DrawDistance()},
                            {"guard_strength", nullptr, &dw3::GuardStrength()},
                            {"npc_character", nullptr, &dw3::NpcCharacter(0)},
+                           {"npc_on_p3", &dw3::NpcOn(2), nullptr}, {"npc_on_p4", &dw3::NpcOn(3), nullptr},
+                           {"npc_character_p3", nullptr, &dw3::NpcCharacter(2)}, {"npc_character_p4", nullptr, &dw3::NpcCharacter(3)},
                            {"npc_character_p2", nullptr, &dw3::NpcCharacter(1)}});
         return v;
     }(),

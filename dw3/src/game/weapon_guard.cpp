@@ -10,7 +10,7 @@
 // - Each frame (0x74CC8, after the costumes' own hand hooks) an actor holding a costume's weapon in either hand
 //   (+0x1240 / +0x1244) while drawn as another officer has the hand emptied, and given back once the same actor, still
 //   with the same unit, is drawn as the costume's officer again (a scene that drew her actor as another officer ends).
-//   Kafka: Zhen Ji (30), the Raiden Shogun: Guan Yu (1), Ziluan: Cao Cao (0xB), Hu Tao: Zhao Yun (0).
+//   Kafka: Zhen Ji (30), the Raiden Shogun: Guan Yu (1), Ziluan: Cao Cao (0xB), Hu Tao: Zhao Yun (0), Ma Chao's: himself (19).
 // - An actor whose +0xCC is not a model slot is left alone (logged): nothing to tell what it is drawn as.
 // An actor without a unit (an event actor: +0xB8 = 0) is left alone: its weapon came from the scene itself.
 #include <cstdint>
@@ -22,13 +22,13 @@
 #include "xdk/hle.h"
 
 namespace dw3 {
-int CostumeWeaponSlot(uint32_t mesh);   // src/game/xl_weapon_meshes.cpp: 0 not one, 1 Kafka, 2 Raiden, 3 Ziluan, 4 Hu Tao
+int CostumeWeaponSlot(uint32_t mesh);   // src/game/xl_weapon_meshes.cpp: 0 not one, 1 Kafka, 2 Raiden, 3 Ziluan, 4 Hu Tao, 5 Ma Chao's costume
 }  // namespace dw3
 
 namespace {
 constexpr uint32_t kHand[2] = {0x1240, 0x1244};
-constexpr const char* kWho[5] = {"", "Kafka's", "the Raiden Shogun's", "Ziluan's", "Hu Tao's"};
-constexpr int kType[5] = {-1, 30, 1, 0xB, 0};   // the officer type each costume is drawn as
+constexpr const char* kWho[6] = {"", "Kafka's", "the Raiden Shogun's", "Ziluan's", "Hu Tao's", "Guinaifen's"};
+constexpr int kType[6] = {-1, 30, 1, 0xB, 0, 19};   // the officer type each costume is drawn as
 struct Taken { uint32_t unit = 0; uint32_t hand[2] = {0, 0}; };
 std::unordered_map<uint32_t, Taken> g_taken;   // actor -> the weapons taken from its hands
 std::set<uint64_t> g_seen;                     // (kind, node count, model slot) already logged

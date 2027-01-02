@@ -98,10 +98,19 @@ void Hud(bool battle, bool one_player = false) {
         {495, 241, 640, 480, 2, 0, 0},  // morale, minimap, musou
         {0, 360, 497, 480, 1, 0, 0},    // player's name and bars (longer with more life and musou)
     };
+    // the end banner (0x56F50) over both halves is one block, with its strips above and below it to the screen's edges: its
+    // band (lines 160-288), the letters and the upper rule went down by the upper half's 17 lines, the lower rule (288)
+    // by the lower half's 4 and lay inside the band. All of it is in the middle, at depth 0 (the HUD from 0.0004), as is
+    // a fade over the whole picture, which reaches the last line now
+    static constexpr float kBanner[8] = {318, 60, 322, 390, 0, 0, -448, 1e-5f};
     const auto* boxes = one_player ? k1P : k2P;
-    const uint32_t count = !battle ? 0 : one_player ? 7 : 10;
-    for (uint32_t i = 0; i < count; i++) {
-        const float* box = boxes[i];
+    // two together in Challenge mode (guard_challenge.cpp): the timer is where one player has it, so its box comes first
+    const uint32_t timer = battle && !one_player && ::kernel::G<uint16_t>(0x411928) == 10 ? 1 : 0;
+    const uint32_t first = battle && !one_player ? 1 : 0;   // the banner's
+    const uint32_t count = !battle ? 0 : one_player ? 7 : first + 10 + timer;
+    if (first) std::copy(std::begin(kBanner), std::end(kBanner), st.rhw_sides[0].begin());
+    for (uint32_t i = first; i < count; i++) {
+        const float* box = i < first + timer ? k1P[0] : boxes[i - first - timer];
         for (int k = 0; k < 7; k++) st.rhw_sides[i][k] = box[k];
         st.rhw_sides[i][7] = 0;
     }
@@ -129,6 +138,7 @@ void Hud(bool battle, bool one_player = false) {
 }
 }  // namespace
 namespace dw3 {
+bool BattleWide() { return app::Get().aspect == 3; }
 }
 
 // ---- the menus over the whole height (Duwang's, 29 Dec 2026) ----
@@ -163,6 +173,12 @@ void MenuHeightFrame() {
 }
 }  // namespace
 namespace dw3 {
+// four_views.cpp draws all screens itself and passes Dw3TallerBattleViewport by: a battle frame all the same, or its
+// messages, displays and map would be drawn as a menu's pieces (wider, the map off the middle)
+void BattleHud(bool one_player) {
+    Hud(true, one_player);
+    g_battle_frame = true;
+}
 uint32_t& MenuHeight() { return g_menu_height; }
 float MenuLine(float y) { return g_menu_tall ? y / kMenuTall : y; }
 float MenuWide() { return g_menu_wide ? kMenuTall : 1.0f; }

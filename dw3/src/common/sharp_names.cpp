@@ -37,7 +37,7 @@ namespace {
 constexpr int kSheetW = 1024, kSheetH = 512, kW = 128, kH = 24, kAcross = kSheetW / kW, kDown = kSheetH / kH;
 constexpr int kNameRows = 16;   // (the rows under them: Unit Info's side headers, not in cells, and the added names')
 constexpr uint32_t kTable = 0x237568, kNames = 256;
-constexpr const wchar_t* kAdded[] = {L"Dong Bai", L"Lu Ling Qi", L"Raiden Shogun", L"Kafka", L"Hu Tao", L"Ziluan"};   // (cells 330 to 335)
+constexpr const wchar_t* kAdded[] = {L"Guinaifen", L"Dong Bai", L"Lu Ling Qi", L"Raiden Shogun", L"Kafka", L"Hu Tao", L"Ziluan"};   // (cells 329 to 335)
 constexpr float kFits = 0.35f;   // the most a string's letters may be off its picture, against the picture's ink
 
 using Cell = std::array<float, size_t(kW) * kH>;
@@ -371,7 +371,7 @@ std::shared_ptr<gpu::OverlayImage> Make(const Copy& from, const std::vector<std:
                         if (fit.off <= kFits) other += (other.empty() ? "" : ", ") + std::string(found.begin(), found.end());
                     }
                 }
-            } else if (n * 2 + 1 >= 331) {
+            } else if (n * 2 + 1 >= 329) {
                 for (const wchar_t* s : kAdded)
                     if (Fit f = FitString(word, c, s, false); f.off < fit.off) fit = std::move(f);
             }

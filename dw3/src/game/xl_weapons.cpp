@@ -34,6 +34,10 @@ uint32_t ZiluanPictures();                                 // src/game/ziluan.cp
 uint32_t ZiluanPictureFile(uint32_t k);
 int ZiluanPictureHud(uint32_t id, int player);
 int ZiluanPictureShown(uint32_t id, uint32_t from);
+uint32_t GuinaifenPictures();                              // src/game/guinaifen.cpp: her staff's four, after those
+uint32_t GuinaifenPictureFile(uint32_t k);
+int GuinaifenPictureHud(uint32_t id, int player);
+int GuinaifenPictureShown(uint32_t id, uint32_t from);
 }
 void XlItemsChanged();   // src/game/xl_items.cpp: xl_items.bin to be written at the next save
 
@@ -52,7 +56,8 @@ constexpr uint8_t kNone = 0xAB, kStockNone = 0x82, kEmptySlot = 0x19;
 constexpr uint32_t kStockPics = 90, kPictures = 131, kUnknownPic = 89;
 constexpr uint32_t kCharTable = 0x21B158, kCharStride = 0x120, kNpcRows = 0x23C6C4, kPlayers = 0x4117B8;
 
-uint32_t Pictures() { return kPictures + dw3::HuTaoPictures() + dw3::KafkaPictures() + dw3::RaidenPictures() + dw3::ZiluanPictures(); }   // (the tables hold 192)
+uint32_t Packs() { return kPictures + dw3::HuTaoPictures() + dw3::KafkaPictures() + dw3::RaidenPictures() + dw3::ZiluanPictures(); }   // (the Ma Chao costume's from there)
+uint32_t Pictures() { return Packs() + dw3::GuinaifenPictures(); }   // (the tables hold 192)
 bool Fifth(uint32_t id) { return id >= kFirst5 && id < kIds; }
 uint32_t Rec(uint32_t id) { return kOwned + 16 * id; }
 
@@ -62,8 +67,9 @@ uint32_t Picture(uint32_t id) {
     if (id >= kIds) return kUnknownPic;
     return id >= 0x59 ? id - 0x29 : id;
 }
-// ... or a costume pack's: Hu Tao's k-th, Kafka's k-th, the Raiden Shogun's, Ziluan's (-1: not)
-uint32_t Shown(uint32_t id, int hutao, int kafka, int raiden, int ziluan) {
+// ... or a costume pack's: Hu Tao's k-th, Kafka's k-th, the Raiden Shogun's, Ziluan's, the Ma Chao costume's (-1: not)
+uint32_t Shown(uint32_t id, int hutao, int kafka, int raiden, int ziluan, int guinaifen) {
+    if (guinaifen >= 0) return Packs() + uint32_t(guinaifen);
     if (ziluan >= 0) return kPictures + dw3::HuTaoPictures() + dw3::KafkaPictures() + dw3::RaidenPictures() + uint32_t(ziluan);
     if (hutao >= 0) return kPictures + uint32_t(hutao);
     if (raiden >= 0) return kPictures + dw3::HuTaoPictures() + dw3::KafkaPictures() + uint32_t(raiden);
@@ -149,19 +155,19 @@ bool Dw3XlWeaponPicture(X86Context& ctx, uint8_t* base) {
     (void)base;
     const uint32_t from = R32(ctx.esp + 8);   // (esi, edi pushed)
     ctx.edi = Shown(ctx.edi, dw3::HuTaoPictureShown(ctx.edi, from), dw3::KafkaPictureShown(ctx.edi, from), dw3::RaidenPictureShown(ctx.edi, from),
-                   dw3::ZiluanPictureShown(ctx.edi, from));
+                   dw3::ZiluanPictureShown(ctx.edi, from), dw3::GuinaifenPictureShown(ctx.edi, from));
     return true;
 }
 // [[hook]]s at 0x89D30 / 0x89D76, the battle HUD's P1 / P2 weapon picture (eax = the player's weapon id); on_true
 // 0x89D3C / 0x89D82
 bool Dw3XlWeaponHudPicture(X86Context& ctx, uint8_t* base) {
     (void)base;
-    ctx.eax = Shown(ctx.eax, dw3::HuTaoPictureHud(ctx.eax, 0), dw3::KafkaPictureHud(ctx.eax, 0), dw3::RaidenPictureHud(ctx.eax, 0), dw3::ZiluanPictureHud(ctx.eax, 0));
+    ctx.eax = Shown(ctx.eax, dw3::HuTaoPictureHud(ctx.eax, 0), dw3::KafkaPictureHud(ctx.eax, 0), dw3::RaidenPictureHud(ctx.eax, 0), dw3::ZiluanPictureHud(ctx.eax, 0), dw3::GuinaifenPictureHud(ctx.eax, 0));
     return true;
 }
 bool Dw3XlWeaponHudPicture2(X86Context& ctx, uint8_t* base) {
     (void)base;
-    ctx.eax = Shown(ctx.eax, dw3::HuTaoPictureHud(ctx.eax, 1), dw3::KafkaPictureHud(ctx.eax, 1), dw3::RaidenPictureHud(ctx.eax, 1), dw3::ZiluanPictureHud(ctx.eax, 1));
+    ctx.eax = Shown(ctx.eax, dw3::HuTaoPictureHud(ctx.eax, 1), dw3::KafkaPictureHud(ctx.eax, 1), dw3::RaidenPictureHud(ctx.eax, 1), dw3::ZiluanPictureHud(ctx.eax, 1), dw3::GuinaifenPictureHud(ctx.eax, 1));
     return true;
 }
 // [[hook]]s at 0x89EA7 (the builder's records made, esi = the byte offset; on_true 0x89E66) and 0x89FDD (the release,
@@ -180,6 +186,7 @@ bool Dw3XlWeaponPictureLoop(X86Context& ctx, uint8_t* base) {
 void Dw3XlWeaponPictureSource(X86Context& ctx, uint8_t* base) {
     (void)base;
     if (ctx.esi >= kStockPics && ctx.esi < kPictures) ctx.eax = kPics + (ctx.esi - kStockPics) * kPicSize;
+    else if (ctx.esi >= Packs() && dw3::GuinaifenPictures()) ctx.eax = dw3::GuinaifenPictureFile(ctx.esi - Packs());
     else if (const uint32_t z = kPictures + dw3::HuTaoPictures() + dw3::KafkaPictures() + dw3::RaidenPictures(); ctx.esi >= z && dw3::ZiluanPictures())
         ctx.eax = dw3::ZiluanPictureFile(ctx.esi - z);
     else if (ctx.esi >= kPictures + dw3::HuTaoPictures() + dw3::KafkaPictures()) ctx.eax = dw3::RaidenPictureFile(ctx.esi - kPictures - dw3::HuTaoPictures() - dw3::KafkaPictures());

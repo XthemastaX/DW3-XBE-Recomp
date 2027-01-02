@@ -27,6 +27,10 @@
 #include "xdk/hle.h"
 
 namespace dw3 {
+void GuardPlayersForget();     // src/game/guard_players.cpp
+void FourViewsForget();        // src/game/four_views.cpp
+bool FourMessageDrawn();       // ... three or four screens have the message in a box of their own
+void GuardLevelForget();       // src/game/guard_level.cpp
 
 namespace {
 
@@ -162,6 +166,9 @@ void Dw3BattleLeave(X86Context& ctx, uint8_t* base) {
     dw3::g_in_battle = false;
     dw3::g_quit_pause = false;
     dw3::g_pause_bits = 0;
+    dw3::GuardPlayersForget();
+    dw3::FourViewsForget();
+    dw3::GuardLevelForget();
     dw3::CodeModsBattleEnd();
 }
 
@@ -198,4 +205,12 @@ void Dw3BattleMerge(X86Context& ctx, uint8_t* base) {
     uint32_t held = pause & ~released;
     if (held && (::kernel::R32(dw3::kBattleState) & dw3::kPaused) == 0 && dw3::HoldPause(held))
         ::kernel::W32(dw3::kBattleSet, set & ~held);
+}
+
+// [[hook]] at 0xC7EC0, the battle's message window drawn (on_true "ret"): skipped where three or four screens have drawn it
+// their own way
+bool Dw3SkipMessages(X86Context& ctx, uint8_t* base) {
+    (void)ctx;
+    (void)base;
+    return dw3::FourMessageDrawn();
 }

@@ -53,6 +53,15 @@ void XlModeRead(std::istream& f);
 void XlTacticsWrite(std::ostream& f);   // src/game/xl_costume_select.cpp: the Tactics costumes unlocked
 void XlTacticsRead(std::istream& f);
 void XlTacticsNewGame();
+void FourViewsKosWrite(std::ostream& f);   // src/game/four_views.cpp: the last interim save's bodyguard K.O.s
+void FourViewsKosRead(std::istream& f);
+void JoinWrite(std::ostream& f);   // src/game/guard_join.cpp: the last interim save's players 3 and 4
+void JoinRead(std::istream& f);
+void GuardMapWrite(std::ostream& f);       // src/game/guard_map.cpp: where its bodyguards were, for the history
+void GuardMapRead(std::istream& f);
+void GuardRecordsWrite(std::ostream& f);   // src/game/guard_records.cpp: the challenge records of two to four players
+void GuardRecordsRead(std::istream& f);
+void GuardRecordsClear();
 }
 void XlWeaponsRead(std::istream& f);
 void XlStagesWrite(std::ostream& f);   // src/game/xl_musou.cpp: XTREME's own Free Mode stage unlocks
@@ -77,6 +86,24 @@ constexpr uint32_t kRareFirst = 0xDD, kRareLast = 0xEB, kRareToItem = 0xC2;
 constexpr uint32_t kBoxModel = 0x221A28 + 0x18 * 0xA0;           // the drop models' table, 0x18 = the rare box
 
 std::filesystem::path ExtraFile() { return app::ExeDir() / "xl_items.bin"; }
+// without XL: what three and four players keep beside the save, alone (the hooks of the save are there for that)
+std::filesystem::path PlayersFile() { return app::ExeDir() / "multiplayer.bin"; }
+void PlayersWrite(std::ostream& f) {
+    dw3::FourViewsKosWrite(f);    // the last interim save's bodyguard K.O.s (src/game/four_views.cpp)
+    dw3::GuardMapWrite(f);        // then where they were until then (src/game/guard_map.cpp)
+    dw3::GuardRecordsWrite(f);    // then the challenge records of two to four players (src/game/guard_records.cpp)
+    dw3::JoinWrite(f);            // then who joined as players 3 and 4 in the last interim save (src/game/guard_join.cpp)
+}
+void PlayersRead(std::istream& f) {   // (none of it likewise in a file from before it)
+    dw3::FourViewsKosRead(f);
+    dw3::GuardMapRead(f);
+    dw3::GuardRecordsRead(f);
+    dw3::JoinRead(f);
+}
+void PlayersRead() {
+    std::ifstream f(PlayersFile(), std::ios::binary);
+    PlayersRead(f);
+}
 // items 26-41 in memory are the profile's: read from the file (a load) or changed in play (a pickup). Until then the
 // file is not written at boot: the game copies a fresh profile's block then (0xBAAD0, before the save loads), which
 // would write an empty list over the file. A save the player makes always writes it (Dw3XlItemsToBlock)
@@ -94,6 +121,13 @@ void ClearExtra() {
 
 namespace {
 void ToBlock(bool write_file) {
+    if (!dw3::XlInstalled()) {
+        if (write_file) {
+            std::ofstream f(PlayersFile(), std::ios::binary);
+            PlayersWrite(f);
+        }
+        return;
+    }
     std::memcpy(::kernel::HostPtr(kOldOwned), ::kernel::HostPtr(kNewOwned), 2 * kStockItems);
     XlWeaponsToBlock();   // the owned weapon records 0-129 into the block (its 0x82 = none), with the items or not
     if (!g_extra_valid || !write_file) return;
@@ -112,6 +146,7 @@ void ToBlock(bool write_file) {
     XlStagesWrite(f);             // then XTREME's own Free Mode stage unlocks (src/game/xl_musou.cpp)
     XlSlotModesWrite(f);          // then each Musou save slot's mode (src/game/xl_save_list.cpp)
     XlNoviceWrite(f);             // then the profile's Novice flag (src/game/xl_novice.cpp)
+    PlayersWrite(f);              // then three and four players'
 }
 }  // namespace
 
@@ -125,7 +160,7 @@ void XlItemsWriteNow() { ToBlock(true); }
 void Dw3XlItemsToBlock(X86Context& ctx, uint8_t* base) {
     (void)ctx;
     (void)base;
-    if (!g_extra_valid) {
+    if (!g_extra_valid && dw3::XlInstalled()) {
         // a file no save was loaded with (the save deleted or damaged): kept beside the new one
         std::error_code ec;
         const std::filesystem::path file = ExtraFile(), old = app::ExeDir() / "xl_items_old.bin";
@@ -154,6 +189,10 @@ void Dw3XlItemsToBlockFresh(X86Context& ctx, uint8_t* base) {
 void Dw3XlItemsFromBlock(X86Context& ctx, uint8_t* base) {
     (void)ctx;
     (void)base;
+    if (!dw3::XlInstalled()) {
+        PlayersRead();
+        return;
+    }
     std::memcpy(::kernel::HostPtr(kNewOwned), ::kernel::HostPtr(kOldOwned), 2 * kStockItems);
     ClearExtra();
     std::ifstream f(ExtraFile(), std::ios::binary);
@@ -176,6 +215,8 @@ void Dw3XlItemsFromBlock(X86Context& ctx, uint8_t* base) {
     XlStagesRead(f, had_file);   // XTREME's stage unlocks (an XL file from before them: the save's open slots)
     XlSlotModesRead(f);          // each Musou save slot's mode (ORIGINAL likewise)
     XlNoviceRead(f);             // the profile's Novice flag (off likewise)
+    if (had_file) PlayersRead(f);   // three and four players'
+    else PlayersRead();             // ... from before XL was added
     // Ironman's reward, the BG Healing Scroll (XL: BG item 9), for saves that earned it before the bodyguards had it
     if (XlBgScrollEarned() && dw3::xlbg::D().items[9][0] == dw3::xlbg::kNoItem) {
         dw3::xlbg::D().items[9][0] = 9, dw3::xlbg::D().items[9][1] = 0;
@@ -191,8 +232,13 @@ void XlItemsChanged() { g_extra_valid = true; }
 void Dw3XlItemsNewGame(X86Context& ctx, uint8_t* base) {
     (void)ctx;
     (void)base;
+    if (!dw3::XlInstalled()) {
+        dw3::GuardRecordsClear();
+        return;
+    }
     ClearExtra();
     XlRanksDefault();
+    dw3::GuardRecordsClear();
     dw3::xlbg::Defaults();
     XlGalleryDefault();
     XlWeaponsNewGame();
@@ -579,7 +625,7 @@ bool Dw3WarriorItems(X86Context& ctx, uint8_t* base) {
     const uint16_t mode = ::kernel::R16(0x411928);
     if (mode == 9 || mode == 10 || ctx.edi % 0x24 || ctx.edi / 0x24 >= 0x29) return false;
     const uint32_t unit = ctx.esi, officer = ctx.edi / 0x24, rec = 0x263D48 + ctx.edi;
-    const uint8_t weapon = G<uint8_t>(unit + 0x257);   // the record's (+6)
+    const uint8_t weapon = G<uint8_t>(unit + 0x257);   // the record's (+6), or a better one (guard_level.cpp)
     const uint8_t atk0 = G<uint8_t>(unit + 0x25A), def0 = G<uint8_t>(unit + 0x25B);
     const uint16_t life0 = G<uint16_t>(unit + 0x230), musou0 = G<uint16_t>(unit + 0x262);
     // the weapon: its owned record when the save has it (a record's + 0xB is 0xAB for a weapon not owned), else as stock

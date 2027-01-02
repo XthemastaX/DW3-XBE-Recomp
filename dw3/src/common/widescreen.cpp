@@ -33,6 +33,7 @@ int SharpNamesDecoded(const gpu::TextureDesc& d, const std::vector<uint8_t>& px,
 bool HuTaoTexture(uint32_t data, uint32_t format, uint32_t w, uint32_t h);   // src/game/hutao.cpp
 bool KafkaTexture(uint32_t data, uint32_t format, uint32_t w, uint32_t h);   // src/game/kafka.cpp
 bool RaidenTexture(uint32_t data, uint32_t format, uint32_t w, uint32_t h);   // src/game/raiden.cpp
+bool GuinaifenTexture(uint32_t data, uint32_t format, uint32_t w, uint32_t h);   // src/game/guinaifen.cpp
 
 namespace {
 
@@ -150,7 +151,7 @@ public:
     // swirl (a fixed function mesh with a 4:3 projection)
     void Sampled(const gpu::TextureDesc& d, const gpu::Target* t, uint8_t, gpu::TexInfo& info) override {
         if (!t && (HuTaoTexture(d.data, d.format, d.width, d.height) || KafkaTexture(d.data, d.format, d.width, d.height) ||
-                   RaidenTexture(d.data, d.format, d.width, d.height)))
+                   RaidenTexture(d.data, d.format, d.width, d.height) || GuinaifenTexture(d.data, d.format, d.width, d.height)))
             info.flags |= kToon, toon_ = true;
         else if (!t && clean_ && !info.rect)
             info.flags |= kClean;
@@ -182,7 +183,7 @@ public:
         const bool marked = !battle_ && std::abs(zoom_) == kMenuTall;
         const bool tall = marked && pre_ && !copy_ && rt && rt->gw == gw_ && rt->gh == gh_;
         if (tall) ext[3] = 2;
-        if (zoom_ != 1 && !marked && pre_ && rt && rt->gw == gw_ && rt->gh == gh_) {   // displays drawn smaller or larger, in any shape
+        if (zoom_ != 1 && !marked && pre_ && rt && rt->gw == gw_ && rt->gh == gh_) {   // four screens' displays, in any shape
             ext[1] = zoom_;
             ext[2] = hud_depth_;
             ext[3] = 1;

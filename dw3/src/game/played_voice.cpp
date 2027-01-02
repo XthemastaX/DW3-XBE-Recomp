@@ -1,10 +1,11 @@
 // Whoever a person plays is heard like a player (X, 26 Dec 2026). A character shouts through 0x69590(unit, code): a player's
 // own voice bank is kind 8 (15 the second player's), everybody else's the CPU's: 5 officers and troops without a voice of
-// their own, 9 / 10 the famous officers. That is also what a person hears who plays an NPC with the CPU's voice (mods.cpp).
+// their own, 9 / 10 the famous officers. That is also what a person hears who plays an NPC with the CPU's voice (mods.cpp),
+// or a bodyguard with a controller (guard_players.cpp).
 //
 // 0x19D40 gives a player's voice a set level: 6 dB down, 2 for the special attack and the Musou, 7 for all in stereo. A
 // CPU's goes by its distance from the picture (0x18110): in a two player battle 20 dB down at best. A battle for one leaves
-// it to DirectSound, from where the character stands.
+// it to DirectSound, from where the character stands: a bodyguard with a screen of its own is far from the one listener.
 // And the CPU's voices share a few buffers (4 a famous bank, 8 the others'): with none free (0x177C0) a shout is left out.
 //
 // So for the length of such a shout: the player's level, or, in a battle for one, from where the player stands; and with no buffer
@@ -18,6 +19,7 @@
 #include "xdk/hle.h"
 
 namespace dw3 {
+bool GuardSteered(uint32_t unit);   // guard_players.cpp: a controller plays it
 void CpuVoiceShout(uint32_t unit);  // wo2_nuwa.cpp: the stock lines for a unit in the stock outfit, beside the CPU's in a costume
 void CpuVoiceShoutEnd();
 int32_t SplitSoundLevel(uint32_t kind, uint32_t sound, uint32_t pos);   // battle_sound.cpp
@@ -65,7 +67,7 @@ bool PlayedLine(uint32_t slot) {
 void Dw3PlayedVoice(X86Context& ctx, uint8_t* base) {
     (void)base;
     const uint32_t kind = ctx.eax, code = R32(ctx.ebp + 0xC);
-    g_speaks = (kind == 5 || kind == 9 || kind == 10) && !G<uint8_t>(ctx.esi + 0x242);
+    g_speaks = (kind == 5 || kind == 9 || kind == 10) && (!G<uint8_t>(ctx.esi + 0x242) || dw3::GuardSteered(ctx.esi));
     g_strong = code == 3 || code == 8 || code == 9;
     if (kind == 9 || kind == 10) dw3::CpuVoiceShout(ctx.esi);
     if (g_speaks && g_logged < 8) {

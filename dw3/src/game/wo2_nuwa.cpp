@@ -567,6 +567,8 @@ void LingQiCpuBank(X86Context& ctx);   // src/game/lingqi.cpp
 int LingQiShout(uint32_t unit);
 void DongBaiCpuBank(X86Context& ctx);   // src/game/dongbai.cpp
 int DongBaiShout(uint32_t unit);
+void GuinaifenCpuBank(X86Context& ctx);   // src/game/guinaifen.cpp
+int GuinaifenShout(uint32_t unit);
 void ZiluanCpuBank(X86Context& ctx);   // src/game/ziluan.cpp
 // The entries of an officer's lines in the CPU's bank, stock and the costume's: one bank serves the CPU's copies and the
 // Warrior bodyguards, who may wear another outfit than those (the user, 26 Dec 2026: a bodyguard Zhen Ji in her own outfit spoke as
@@ -586,7 +588,7 @@ void KeepStockLines(uint32_t officer, uint32_t table, uint32_t per) {   // the c
 void CpuVoiceShout(uint32_t unit) {
     const uint32_t c = G<uint8_t>(unit + 0x252);
     if (c >= 41 || !g_cpu_lines[c].table) return;
-    if (const int hers = c == 17 ? DongBaiShout(unit) : LingQiShout(unit); hers >= 0) {   // Lu Ling Qi, Dong Bai: her other host's outfits all have his own voice
+    if (const int hers = c == 17 ? DongBaiShout(unit) : c == 19 ? GuinaifenShout(unit) : LingQiShout(unit); hers >= 0) {   // Lu Ling Qi, Dong Bai, Ma Chao's costume: her other host's outfits all have his own voice
         if (hers) return;
     } else if (!g_mirror || g_mirror_type != c || g_mirror_type_worn || MirrorWears(unit)) {
         return;
@@ -652,6 +654,7 @@ void Dw3Wo2NuWaCpuBank(X86Context& ctx, uint8_t* base) {
     dw3::RaidenCpuBank(ctx);
     dw3::LingQiCpuBank(ctx);
     dw3::DongBaiCpuBank(ctx);
+    dw3::GuinaifenCpuBank(ctx);
     dw3::KafkaCpuBank(ctx);
     if (!g_on || dw3::CpuCostumeKeepsVoice(kNuWa) || !g_voice || ctx.edi != kFv2Bank || ctx.ebx != kSound) return;
     uint32_t count = R32(kCounts + 4 * kFv2Bank), size = ctx.eax;
@@ -785,7 +788,7 @@ void Dw3Wo2MirrorInstance(X86Context& ctx, uint8_t* base) {
 
 // [[hook]] at 0x1802F in the player voice bank loader (0x17FD0; edi the bank: 8 player 1, else player 2; eax the
 // character * 16 about to index 0x205D60): in a mirror match only the WO2 player's bank is the pack's
-namespace dw3 { void HuTaoMirrorVoice(int player); void ZiluanMirrorVoice(int player); void KafkaMirrorVoice(int player); void RaidenMirrorVoice(int player); void LingQiMirrorVoice(uint32_t officer, int player); void DongBaiMirrorVoice(uint32_t officer, int player); }   // (the same for theirs)
+namespace dw3 { void HuTaoMirrorVoice(int player); void ZiluanMirrorVoice(int player); void KafkaMirrorVoice(int player); void RaidenMirrorVoice(int player); void LingQiMirrorVoice(uint32_t officer, int player); void DongBaiMirrorVoice(uint32_t officer, int player); void GuinaifenMirrorVoice(uint32_t officer, int player); }   // (the same for theirs)
 void Dw3Wo2MirrorVoice(X86Context& ctx, uint8_t* base) {
     (void)base;
     if (ctx.eax == 0) dw3::HuTaoMirrorVoice(ctx.edi == 8 ? 0 : 1);            // Zhao Yun
@@ -794,6 +797,7 @@ void Dw3Wo2MirrorVoice(X86Context& ctx, uint8_t* base) {
     if (ctx.eax == 1 * 16) dw3::RaidenMirrorVoice(ctx.edi == 8 ? 0 : 1);     // Guan Yu
     dw3::LingQiMirrorVoice(ctx.eax / 16, ctx.edi == 8 ? 0 : 1);              // Lu Bu
     dw3::DongBaiMirrorVoice(ctx.eax / 16, ctx.edi == 8 ? 0 : 1);             // Dong Zhuo
+    dw3::GuinaifenMirrorVoice(ctx.eax / 16, ctx.edi == 8 ? 0 : 1);           // Ma Chao
     if (!g_on || !g_mirror || g_mirror_type != kNuWa || !g_pv_in || ctx.eax != kNuWa * 16) return;
     int p = ctx.edi == 8 ? 0 : 1;
     bool wo2 = p == g_mirror_player;

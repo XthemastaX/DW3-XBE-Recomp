@@ -1,13 +1,17 @@
 r"""The release folder: what a player extracts and runs Setup.bat in. No game data: the setup makes it from the
 player's discs.
 
-    py -3 make_release.py <out folder> [--zip] [--build <folder>]
+    py -3 make_release.py <out folder> [--zip --version <1.1.0>] [--build <folder>]
+
+--zip: the zip beside the out folder, named for what it is: DW3_PC_Port-v1.1.0-Windows-x64.zip (--version: the release's tag).
+The README's download step names the zip: change it with the release.
 
 --build: the game (DW3.exe, compiler, OPTIONS.md, MODDING.md, CODE_MODS.md) from another folder than dw3\out\build\release, such as
 a tested install: repackages an accepted build while the working tree has unfinished work in it.
 
   DW3.exe, compiler\ (no work folder), the Visual C++ runtime DLLs   from dw3\out\build\release (build it first)
   README.md, OPTIONS.md, MODDING.md, CODE_MODS.md, THIRD_PARTY.txt, SETUP.txt, Setup.bat
+  recomplauncher.json          the discs, settings and saves, for game launchers; its setup step is tools\setup\launcher_setup.py
   python\                     make_python_bundle.py (this machine's Python and the packages the tools use)
   tools\setup, tools\xl (+ models, runnan), tools\xmv, tools\music, tools\icons   the setup and the XL tools (.py only)
   + tools\voices fix_slots.py, xbox_adpcm.py (port_korean.py), tools\xl\fonts (the Korean label font, SIL OFL)
@@ -15,6 +19,7 @@ a tested install: repackages an accepted build while the working tree has unfini
 Refuses to package a file that names this machine's user (a development path left in a tool)."""
 import getpass
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -122,7 +127,9 @@ def copy_py(src, dst):
             shutil.copy2(os.path.join(src, f), dst)
 
 
-def main(out, make_zip=False, build=None):
+def main(out, make_zip=False, build=None, version=None):
+    if make_zip and not re.fullmatch(r'v?\d+(\.\d+)+', version or ''):
+        sys.exit('--zip needs the release\'s version for the zip\'s name, such as --version 1.1.0')
     BUILD = build or globals()['BUILD']
     if not os.path.exists(os.path.join(BUILD, 'DW3.exe')):
         sys.exit('build dw3 first (out\\build\\release\\DW3.exe)')
@@ -161,6 +168,7 @@ def main(out, make_zip=False, build=None):
         shutil.copy2(os.path.join(build, 'THIRD_PARTY.txt'), out)
     open(os.path.join(out, 'SETUP.txt'), 'w', newline='\r\n').write(SETUP_TXT)
     shutil.copy2(os.path.join(HERE, 'Setup.bat'), out)
+    shutil.copy2(os.path.join(HERE, 'recomplauncher.json'), out)   # at the zip's root
     for d in TOOL_DIRS:
         copy_py(os.path.join(TOOLS, d), os.path.join(out, 'tools', d))
     os.remove(os.path.join(out, 'tools', 'setup', 'make_release.py'))   # players don't need this script
@@ -196,7 +204,7 @@ def main(out, make_zip=False, build=None):
     size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(out) for f in fs)
     print(f'{out}: {size / 2 ** 20:.0f} MB')
     if make_zip:
-        z = out.rstrip('\\/') + '.zip'
+        z = os.path.join(os.path.dirname(os.path.abspath(out)), f'DW3_PC_Port-v{version.lstrip("v")}-Windows-x64.zip')
         if os.path.exists(z):
             os.remove(z)
         import zipfile   # Python's own: no 7-Zip needed; the folder's contents at the zip's root
@@ -210,4 +218,5 @@ def main(out, make_zip=False, build=None):
 
 if __name__ == '__main__':
     main(sys.argv[1], '--zip' in sys.argv,
-         sys.argv[sys.argv.index('--build') + 1] if '--build' in sys.argv else None)
+         sys.argv[sys.argv.index('--build') + 1] if '--build' in sys.argv else None,
+         sys.argv[sys.argv.index('--version') + 1] if '--version' in sys.argv else None)

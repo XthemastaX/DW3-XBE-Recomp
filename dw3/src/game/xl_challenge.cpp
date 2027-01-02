@@ -5,6 +5,7 @@
 // picture slots take XL's Xtreme pictures, and the row builder (0x34C10) and row draw (0x34810) are done here for 4
 // rows at XL's places. Picking one starts its stage (src/game/xl_variant.cpp runs it on the Xbox's challenge slots).
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -33,6 +34,20 @@ bool PackChanged(uint32_t& seen);   // src/game/lang_german.cpp: a pack switched
 }
 namespace dw3 {
 bool XlXtreme();   // src/game/xl_mode.cpp: XL content on and XTREME (XL's stages)
+bool GuardChallenge();   // src/game/guard_challenge.cpp: a challenge for two to four
+// ... Balancing Act there: each frame's falls, players 1 to 4 (n from 0) who stand on the bridge, their K.O.s, whose an enemy's fall is
+void ChallengeBridgeFrame(X86Context& ctx);
+uint32_t ChallengeOnDeck(int n);
+int ChallengeKos();
+uint32_t ChallengeFelled(uint32_t target);
+bool ChallengeMate(uint32_t p);         // ... player p + 1's Warrior is one who joined
+bool ChallengeAgain(uint32_t stage);    // ... CHANGE PLAYER with the select more can join at
+void ChallengeEnding();                 // ... the end screen is up
+int ChallengePoints();                  // ... Combo Mania: everyone's added
+// src/game/guard_records.cpp: their own records, by the ranking pages' category - 3; false: the run doesn't count
+bool GuardRecord(int list, uint32_t value);
+uint32_t GuardRecordBest(int list);
+bool GuardRecordsBuild(int cat);
 }
 
 namespace {
@@ -297,11 +312,16 @@ bool Dw3XlChallengeNoWaves(X86Context& ctx, uint8_t* base) {
 }
 
 // [[hook]] at 0xBAB2A, 0xBAB42, Endurance / Time Attack records written (on_true 0xBAB40, 0xBAB5C, the returns):
-// not for XL's challenges (their own records come later)
+// not for XL's challenges (their own records come later), nor for two to four, who have their own (guard_records.cpp)
 bool Dw3XlChallengeNoRecord(X86Context& ctx, uint8_t* base) {
     (void)ctx;
     (void)base;
-    return XlChallengeStage() >= 0;
+    if (XlChallengeStage() >= 0) return true;
+    if (!dw3::GuardChallenge()) return false;
+    const bool time = ::kernel::G<uint8_t>(0x4117A4) == 0x37;
+    if (!time) dw3::GuardRecord(0, uint32_t(dw3::ChallengeKos()));
+    else if (::kernel::G<uint8_t>(0x411927) & 4) dw3::GuardRecord(1, ::kernel::R32(0x411798));   // the goal reached
+    return true;
 }
 
 // [[hook]] at 0x86AC4 and 0x86B62, a player's stats set up (0x86A90): VS and Challenge take fixed stats (0x2463F0) and
@@ -368,7 +388,7 @@ bool Dw3XlChallengeAiGroup(X86Context& ctx, uint8_t* base) {
 }
 
 // ---- records: the rankings (g_ranks) and Speed Demon's best split ----
-int XlComboManiaScore();   // src/game/xl_combo.cpp
+int XlComboManiaScore(int person);   // src/game/xl_combo.cpp: of player 1 to 4, from 0
 namespace {
 constexpr uint32_t kFrames = 0x411798, kOutcome = 0x411927, kPlayerChar = 0x411810;
 // Speed Demon's split on its best run (XL 0x29CCD4): XL's records start at a 1-minute par for the checkpoint
@@ -378,7 +398,14 @@ uint32_t g_best_split = kParSplit;
 // the challenge's value now (XL 0x212AA0): Speed Demon frames, Balancing Act K.O.s, Combo Mania its score
 uint32_t Current(X86Context& ctx, int st) {
     if (st == 0) return ::kernel::R32(kFrames);
-    if (st == 2) return uint32_t(XlComboManiaScore());
+    if (st == 2 && dw3::GuardChallenge()) {   // each has a score: who paused it, at the end the best
+        if (!(::kernel::G<uint8_t>(kOutcome) & 0x1F)) return uint32_t(XlComboManiaScore(::kernel::R32(0x538090) == 1 ? 1 : 0));
+        int best = 0;
+        for (int n = 0; n < 4; n++) best = std::max(best, XlComboManiaScore(n));
+        return uint32_t(best);
+    }
+    if (st == 2) return uint32_t(XlComboManiaScore(0));
+    if (st == 1 && dw3::GuardChallenge()) return uint32_t(dw3::ChallengeKos());
     return ::kernel::CallGuest(ctx, 0x401A0, {0});
 }
 
@@ -389,6 +416,22 @@ struct Split {
 } g_split;
 }  // namespace
 
+// a challenge's XL item, when not owned yet, into the battle's picked-up items (XlChallengeResult)
+static void Reward(int st) {
+    static const uint8_t kReward[3] = {36, 39, 33};
+    constexpr uint32_t kOwned = 0x5B2000, kNone = 25, kPicked = 0x4118A8, kCount = 0x411916;
+    uint8_t item = kReward[st];
+    if (::kernel::G<uint8_t>(kOwned + 2 * item) != kNone) return;
+    uint16_t n = ::kernel::R16(kCount);
+    for (uint16_t i = 0; i < n; i++)
+        if (::kernel::G<uint8_t>(kPicked + 2 * i) == item) return;
+    if (n >= 6) return;
+    ::kernel::G<uint8_t>(kPicked + 2 * n) = item;
+    ::kernel::G<uint8_t>(kPicked + 2 * n + 1) = 0;
+    ::kernel::G<uint16_t>(kCount) = uint16_t(n + 1);
+    LOGI("challenge: %s #1, item %u earned", kNames[st], item);
+}
+
 // a challenge's results (from src/game/xl_combo.cpp's results hook): the run goes into its top 10 (Speed Demon: only
 // when it reached the goal). A new #1 earns the challenge's XL item when not owned yet (XL challvs 0x5AA06C: Speed Demon
 // Beast Harness, Balancing Act Master's Cloak, Combo Mania Seven Stars Blade; here items 36, 39, 33), given with the
@@ -397,7 +440,13 @@ void XlChallengeResult(X86Context& ctx) {
     int st = XlChallengeStage();
     if (st < 0 || Ironman()) return;   // Ironman's stages go into its own table (IronmanResult)
     uint32_t v = Current(ctx, st), who = ::kernel::R32(kPlayerChar);
+    if (dw3::GuardChallenge()) g_last_rank = -1;
     if (st == 0 && !(::kernel::G<uint8_t>(kOutcome) & 4)) return;   // no goal
+    if (dw3::GuardChallenge()) {   // two to four: records of their own
+        static const uint32_t kReach[3] = {5400, 100, 1000};
+        if (dw3::GuardRecord(2 + st, v) && (st == 0 ? v <= kReach[0] : v >= kReach[st])) Reward(st);
+        return;
+    }
     Record* t = g_ranks[st];
     // XL 0x2402A0: below every entry at least as good (ties go under the older one); XL's reward (challvs 0x5A9C60)
     // goes to rank 1 counted as 1 + the entries strictly better, so a tie with #1 earns it too
@@ -413,19 +462,7 @@ void XlChallengeResult(X86Context& ctx) {
         if (st == 0 && at == 0 && g_split.state) g_best_split = g_split.at;
         LOGI("challenge: %s rank %d: %u (character %u)", kNames[st], at + 1, v, who);
     }
-    if (!first) return;
-    static const uint8_t kReward[3] = {36, 39, 33};
-    constexpr uint32_t kOwned = 0x5B2000, kNone = 25, kPicked = 0x4118A8, kCount = 0x411916;
-    uint8_t item = kReward[st];
-    if (::kernel::G<uint8_t>(kOwned + 2 * item) != kNone) return;
-    uint16_t n = ::kernel::R16(kCount);
-    for (uint16_t i = 0; i < n; i++)
-        if (::kernel::G<uint8_t>(kPicked + 2 * i) == item) return;
-    if (n >= 6) return;
-    ::kernel::G<uint8_t>(kPicked + 2 * n) = item;
-    ::kernel::G<uint8_t>(kPicked + 2 * n + 1) = 0;
-    ::kernel::G<uint16_t>(kCount) = uint16_t(n + 1);
-    LOGI("challenge: %s #1, item %u earned", kNames[st], item);
+    if (first) Reward(st);
 }
 
 // the rankings in xl_items.bin (src/game/xl_items.cpp): "XLRK", then per type 10 x {holder, value}, then Speed Demon's
@@ -476,14 +513,22 @@ void XlRanksRead(std::istream& f) {
 }
 
 // [[hook]] at 0xAE727, the pause screen's record and current value (0xAE700; on_true 0xAE771, its ret): in Xtreme, the
-// challenge's (Speed Demon: times, as Time Attack's; the others: values)
+// challenge's (Speed Demon: times, as Time Attack's; the others: values); for two to four in Original too, the team's
 bool Dw3XlChallengePause(X86Context& ctx, uint8_t* base) {
     (void)base;
     int st = XlChallengeStage();
-    if (st < 0) return false;
+    const bool together = dw3::GuardChallenge();
+    if (st < 0) {
+        if (!together) return false;
+        const bool time = ::kernel::G<uint8_t>(0x4117A4) == 0x37;   // Time Attack; else Endurance
+        ::kernel::W32(0x53B128, time ? 1 : 0);
+        ::kernel::W32(0x538094, std::min<uint32_t>(dw3::GuardRecordBest(time ? 1 : 0), time ? 0x57030 : 9999));
+        ::kernel::W32(0x53EF8C, time ? std::min<uint32_t>(::kernel::R32(kFrames), 0x57030) : uint32_t(std::clamp(dw3::ChallengeKos(), 0, 9999)));
+        return true;
+    }
     bool iron = Ironman();
     const Record& r = g_ranks[iron ? 3 : st][0];
-    uint32_t best = r.holder == 0x100 ? 0 : r.value, now = Current(ctx, st), cap = st == 0 && !iron ? 0x57030 : 9999;
+    uint32_t best = together ? dw3::GuardRecordBest(iron ? 5 : 2 + st) : r.holder == 0x100 ? 0 : r.value, now = Current(ctx, st), cap = st == 0 && !iron ? 0x57030 : 9999;
     if (st == 0 && (::kernel::G<uint8_t>(kOutcome) & 0x11)) now = 0;   // XL: a failed run's time shows as 0
     if (iron) now = uint32_t(std::clamp(IronTotal(st + 1), 0, 9999));
     ::kernel::W32(0x53B128, st == 0 && !iron ? 1 : 0);
@@ -657,20 +702,80 @@ void NewWave(X86Context& ctx) {
 }
 }  // namespace
 
+// For two to four (guard_challenge.cpp): the enemies hunt whoever is nearest of those on the bridge. A squad (order 1, 5) after
+// players none of whom is there any more, and its members, look for somebody else. A player's squad is where its character lies, in
+// the moat beside the bridge, and that is where they would run: it is where its Warrior stands, if that one does
+static void HuntTogether(uint32_t groups) {
+    struct Prey { uint32_t unit, squad; };
+    const auto prey = [&](int n) {
+        const uint32_t u = dw3::ChallengeOnDeck(n);
+        return Prey{u, u ? 0x3986F8 + (::kernel::G<uint8_t>(u + 0x244) * 0xFFu + ::kernel::G<uint8_t>(u + 0x249)) * kRecSize : 0};
+    };
+    const Prey all[4] = {prey(0), prey(1), prey(2), prey(3)};
+    for (int p = 0; p < 2; p++)
+        if (const Prey& w = all[2 + p]; !all[p].unit && w.unit) {
+            ::kernel::G<float>(w.squad + 4) = F(w.unit + 0x160), ::kernel::G<float>(w.squad + 8) = F(w.unit + 0x168);
+            for (uint32_t i = 0; i < 2; i++) ::kernel::G<uint8_t>(w.squad + 0x22 + i) = ::kernel::G<uint8_t>(w.unit + 0x228 + i);
+        }
+    const auto nearest = [&](float x, float z) {
+        const Prey* best = nullptr;
+        float least = 1e30f;
+        for (const Prey& w : all)
+            if (const float d = w.unit ? std::hypot(F(w.unit + 0x160) - x, F(w.unit + 0x168) - z) : 1e30f; d < least) least = d, best = &w;
+        return best;
+    };
+    const auto there = [&](auto&& is) { return std::any_of(std::begin(all), std::end(all), [&](const Prey& w) { return w.unit && is(w); }); };
+    for (uint32_t r = 0; r < 255; r++) {
+        const uint32_t rec = kSide1 + r * kRecSize;
+        if (::kernel::G<uint8_t>(rec + 0x3D)) continue;
+        const uint8_t order = ::kernel::G<uint8_t>(rec + 0x36), after = ::kernel::G<uint8_t>(rec + 0x38);
+        if ((order != 5 && order != 1) || !there([&](const Prey& w) { return ::kernel::G<uint8_t>(w.unit + 0x249) == after; })) {
+            const Prey* w = nearest(F(rec + 4), F(rec + 8));
+            if (!w) return;
+            ::kernel::G<uint8_t>(rec + 0x36) = 1;
+            ::kernel::G<uint8_t>(rec + 0x38) = ::kernel::G<uint8_t>(w->unit + 0x249);
+            if (const uint32_t info = ::kernel::R32(rec)) ::kernel::G<uint8_t>(info + 6) = 0, ::kernel::G<uint8_t>(info + 0x14) = 1;
+            ::kernel::G<uint8_t>(rec + 0x26) = ::kernel::G<uint8_t>(w->squad + 0x26);
+            ::kernel::G<uint8_t>(rec + 0x27) = ::kernel::G<uint8_t>(w->squad + 0x27);
+            ::kernel::G<float>(rec + 0x14) = F(w->squad + 0x14);
+            ::kernel::G<float>(rec + 0x18) = F(w->squad + 0x18);
+        }
+        const uint8_t grp = ::kernel::G<uint8_t>(rec + 0x39);
+        if (grp >= 0x4A) continue;
+        for (uint32_t k = 0; k < 9; k++) {
+            const uint32_t u = ::kernel::R32(groups + grp * 0x30 + k * 4);
+            if (!u || ::kernel::G<uint8_t>(u + 0x24A) || ::kernel::G<int16_t>(u + 0x22C) <= 0) continue;
+            const uint8_t a = ::kernel::G<uint8_t>(u + 0x247), whose = ::kernel::G<uint8_t>(u + 0x246);
+            const bool gone = whose >= 0x48 && whose < 0x4A && !there([&](const Prey& w) {
+                return ::kernel::G<uint8_t>(w.unit + 0x248) == whose && ::kernel::G<uint8_t>(w.unit + 0x243) == ::kernel::G<uint8_t>(u + 0x245);
+            });
+            if ((a == 1 || a == 5 || a == 6) && !gone) continue;
+            const Prey* w = nearest(F(u + 0x160), F(u + 0x168));
+            if (!w) return;
+            ::kernel::G<uint8_t>(u + 0x247) = 1;
+            ::kernel::G<uint8_t>(u + 0x246) = ::kernel::G<uint8_t>(w->unit + 0x248);
+            ::kernel::G<uint8_t>(u + 0x245) = ::kernel::G<uint8_t>(w->unit + 0x243);
+        }
+    }
+}
+
 void BalancingFrame(X86Context& ctx) {
     auto sx = [](uint32_t a) { return uint32_t(int32_t(::kernel::G<int16_t>(a))); };
     uint32_t f = ::kernel::R32(kFrames);
     if (f < g_ba.last) g_ba = Balance{};
     g_ba.last = f;
-    if (::kernel::G<uint8_t>(kP1Inactive)) return;
     uint32_t groups = ::kernel::R32(kGroups);
+    const bool together = dw3::GuardChallenge();
+    if (together && !groups) return;
+    if (together) dw3::ChallengeBridgeFrame(ctx);
+    if (!together && ::kernel::G<uint8_t>(kP1Inactive)) return;
     uint8_t pg = ::kernel::G<uint8_t>(0x398731);   // the player's record's group
     if (!groups || pg >= 0x4A) return;
     uint32_t p1 = ::kernel::R32(groups + pg * 0x30);
     if (!p1) return;
     // the player landed below the deck: the end (XL repeats the action each frame until the stage ends; once here)
     float ground = F(p1 + 0x198);
-    if (ground > -4899.0f && !(F(p1 + 0x64) <= ground - 10.0f)) {
+    if (!together && ground > -4899.0f && !(F(p1 + 0x64) <= ground - 10.0f)) {
         if (!g_ba.ended) {
             g_ba.ended = true;
             ::kernel::CallGuest(ctx, 0xC6D40, {0x1F, 0, 0, 0, 0, 1});
@@ -695,12 +800,14 @@ void BalancingFrame(X86Context& ctx) {
             }
             if (::kernel::G<uint8_t>(u + 0x24A) || ::kernel::G<int16_t>(u + 0x22C) <= 0) continue;
             ::kernel::CallGuest(ctx, 0x129F0, {u});
-            ::kernel::CallGuest(ctx, 0xDA4E0, {p1, u, 0});
+            const uint32_t by = together ? dw3::ChallengeFelled(u) : p1;
+            ::kernel::CallGuest(ctx, 0xDA4E0, {by ? by : p1, u, 0});
         }
     }
     // all enemies hunt the player (XL 0x229E40)
     uint32_t p1rec = 0x3986F8 + (::kernel::G<uint8_t>(p1 + 0x244) * 0xFFu + ::kernel::G<uint8_t>(p1 + 0x249)) * kRecSize;
-    for (uint32_t r = 0; r < 255; r++) {
+    if (together) HuntTogether(groups);
+    for (uint32_t r = 0; r < 255 && !together; r++) {
         uint32_t rec = kSide1 + r * kRecSize;
         if (::kernel::G<uint8_t>(rec + 0x3D)) continue;
         uint8_t order = ::kernel::G<uint8_t>(rec + 0x36);
@@ -727,8 +834,12 @@ void BalancingFrame(X86Context& ctx) {
         }
     }
     // K.O.s reaching the #1 record: the first group-9 action, once ("Wow! Good, Good!")
-    const Record& best = g_ranks[1][0];
-    if (best.holder != 0x100 && ::kernel::R32(kKos) >= best.value) {
+    Record best = g_ranks[1][0];
+    if (together) {   // theirs, the first time what the table for one starts with
+        const uint32_t theirs = dw3::GuardRecordBest(3);
+        best = Record{0, theirs ? theirs : 100};
+    }
+    if (best.holder != 0x100 && (together ? uint32_t(dw3::ChallengeKos()) : ::kernel::R32(kKos)) >= best.value) {
         for (uint32_t e = kActions; e <= kActions + 0x7F * 16; e += 16)
             if (::kernel::R32(e) == 9 && !::kernel::G<uint8_t>(kFired + 9)) {
                 ::kernel::CallGuest(ctx, 0xC6D40, {sx(e + 4), sx(e + 6), sx(e + 8), sx(e + 10), sx(e + 12), sx(e + 14)});
@@ -977,6 +1088,11 @@ bool Dw3XlRankCategory(X86Context& ctx, uint8_t* base) {
 bool Dw3XlRankBuild(X86Context& ctx, uint8_t* base) {
     (void)base;
     int cat = int(ctx.eax);
+    if (dw3::GuardRecordsBuild(cat)) {   // two to four: their own, Original's categories 3 and 4 too
+        g_title.ready = false;
+        if (cat >= 5) TitleLoad(ctx);
+        return true;
+    }
     if (cat < 5 || cat > 8) return false;
     int type = cat - 5;
     ::kernel::W32(kRankCat, uint32_t(cat));
@@ -1029,7 +1145,7 @@ void Dw3XlChallengeStart(X86Context& ctx, uint8_t* base) {
 void XlBgGroup(int p, uint32_t rec);   // src/game/xl_bg_battle.cpp: XL's bodyguards (ebp = the player)
 void Dw3XlChallengeGuards(X86Context& ctx, uint8_t* base) {
     (void)base;
-    if (XlChallengeStage() >= 0) ::kernel::G<uint8_t>(ctx.eax + 0x10) = 1;
+    if (XlChallengeStage() >= 0 && !dw3::ChallengeMate(ctx.ebp)) ::kernel::G<uint8_t>(ctx.eax + 0x10) = 1;
     XlBgGroup(int(ctx.ebp), ctx.eax);   // (keeps the rule above: no bodyguards in challenges)
 }
 
@@ -1050,17 +1166,30 @@ void IronmanScore(X86Context& ctx) {
         else if (t <= 6300) v = 50 + 50 * (6300 - t) / 900;
         else v = 50 - 50 * (t - 6300) / 4500;
     } else if (st == 1) {
-        v = int(::kernel::CallGuest(ctx, 0x401A0, {0}));
+        v = dw3::GuardChallenge() ? dw3::ChallengeKos() : int(::kernel::CallGuest(ctx, 0x401A0, {0}));
     } else {
-        v = XlComboManiaScore() / 6;
+        v = (dw3::GuardChallenge() ? dw3::ChallengePoints() : XlComboManiaScore(0)) / 6;
     }
     g_iron.score[st] = v;
     LOGI("challenge: Ironman stage %d: %d (total %d)", st + 1, v, IronTotal(st + 1));
 }
 
+// a #1 earns the BG Healing Scroll (XL challvs 0x5AA100..0x5AA15C): when not owned yet it joins the picked-up
+// items as a BG item, and GET ITEM grants it as XL's results do (the flag also gives it to older saves at load)
+static void IronmanReward() {
+    if (!g_bg_scroll_earned) LOGI("challenge: Ironman #1: the BG Healing Scroll earned");
+    g_bg_scroll_earned = true;
+    if (dw3::xlbg::D().items[9][0] == dw3::xlbg::kNoItem) dw3::xlbg::AddPickedItem(9, 0);
+}
+
 // the total ranked (XL 0x212AA0 type 5): after Combo Mania, or when ended early
 void IronmanRank() {
     uint32_t total = uint32_t(std::max(IronTotal(3), 0)), who = ::kernel::R32(kPlayerChar);
+    if (dw3::GuardChallenge()) {   // a team's: its own records
+        g_last_rank = -1;
+        if (dw3::GuardRecord(5, total) && total >= 350) IronmanReward();
+        return;
+    }
     Record* t = g_ranks[3];
     auto beats = [&](const Record& r) { return r.holder == 0x100 || total > r.value; };
     bool first = beats(t[0]) || (t[0].holder != 0x100 && t[0].value == total);
@@ -1072,13 +1201,7 @@ void IronmanRank() {
         t[at] = Record{who, total};
         LOGI("challenge: Ironman rank %d: %u (character %u)", at + 1, total, who);
     }
-    // a #1 earns the BG Healing Scroll (XL challvs 0x5AA100..0x5AA15C): when not owned yet it joins the picked-up
-    // items as a BG item, and GET ITEM grants it as XL's results do (the flag also gives it to older saves at load)
-    if (first) {
-        if (!g_bg_scroll_earned) LOGI("challenge: Ironman #1: the BG Healing Scroll earned");
-        g_bg_scroll_earned = true;
-        if (dw3::xlbg::D().items[9][0] == dw3::xlbg::kNoItem) dw3::xlbg::AddPickedItem(9, 0);
-    }
+    if (first) IronmanReward();
 }
 
 // Ironman's running total, for the results' value (src/game/xl_combo.cpp's results hooks)
@@ -1090,6 +1213,8 @@ bool XlIronman(int* total) {
 }
 
 namespace dw3 {
+// Ironman's stage i, its score (guard_challenge.cpp, for the picture); -1 it wasn't played yet
+int XlIronStage(int i) { return Ironman() && i <= XlChallengeStage() ? g_iron.score[i] : -1; }
 void XlPassword(int16_t life_max, int16_t musou_max, uint32_t chr, uint32_t type, uint32_t v50, uint32_t v54,
                 bool v54_random, bool speed_random, float speed, char out[27]);   // src/game/xl_password.cpp
 }
@@ -1311,6 +1436,7 @@ bool Dw3XlEndScreen(X86Context& ctx, uint8_t* base) {
     if (iron) IronmanScore(ctx);
     bool failed = (::kernel::G<uint8_t>(kOutcome) & 0x11) != 0;
     g_end.mode = iron ? (st < 2 ? 3 : 2) : (st == 0 && failed ? 1 : 2);
+    if (dw3::GuardChallenge() && g_end.mode != 3) g_end.mode = 1;   // two to four: no password, which is a run's by one, and no rank
     g_end.cursor = g_end.mode == 1 ? 1 : 0;
     g_end.rank = g_end.mode == 3 ? 0 : ScreenRank(ctx, st);
     g_end.choice = kNoChoice;
@@ -1387,7 +1513,9 @@ void Dw3XlScreenDraw(X86Context& ctx, uint8_t* base) {
         int w = len > 15 ? std::max(9, 240 / len) : 16;
         t.Add(s, 0x20, 0xFE + 0x14 * row, w, 16, on ? 0xA0 : 0x80, on ? 0xA0 : 0x80, on ? 0x20 : 0x80, a);
     }
-    if (g_end.mode == 1 || g_end.mode == 2) {
+    const bool together = g_end.mode && dw3::GuardChallenge();
+    if (together) dw3::ChallengeEnding();   // who won, in RANK's place (settings_ui.cpp)
+    if (!together && (g_end.mode == 1 || g_end.mode == 2)) {
         t.Add(dw3::GermanFormat("RANK"), 0x20, 0xB0, 24, 24, 0xB0, 0x40, 0x20, a);
         int r = g_end.rank;
         if (r == 0) {
@@ -1432,6 +1560,21 @@ bool Dw3XlEndChoice(X86Context& ctx, uint8_t* base) {
             }
         }
     }
+    return true;
+}
+
+// [[hook]] at 0x85DA8 too, before the next one: CHANGE PLAYER with the controllers played by several, or by one where more could
+// join: the loop's own select again, with all that goes with it (guard_challenge.cpp; on_true 0x85D4E)
+bool Dw3XlChallengeAgainAll(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    if (g_end.choice != kChange || !dw3::ChallengeAgain(::kernel::R32(ctx.esp + 0x10))) return false;
+    if (Ironman()) {   // from its first stage
+        g_iron = Iron{};
+        ::kernel::W32(ctx.esp + 0x10, 13);
+    }
+    g_end.choice = kNoChoice;
+    ::kernel::CallGuest(ctx, 0x17390, {0x1C, 0xFFFFFFFFu});   // the menus' music
+    LOGI("challenge: change player, the whole select");
     return true;
 }
 

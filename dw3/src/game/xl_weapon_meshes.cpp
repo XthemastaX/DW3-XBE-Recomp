@@ -44,6 +44,9 @@ int RaidenWeapon(uint32_t unit, uint32_t info, int mesh);
 bool ZiluanInstalled();   // src/game/ziluan.cpp: the Remaster's five swords for Cao Cao's in his Ziluan costume
 bool ZiluanSwords(const std::vector<uint8_t>*& pack, const std::vector<uint8_t>*& tex);
 int ZiluanWeapon(uint32_t unit, uint32_t info, int mesh);
+bool GuinaifenInstalled();   // src/game/guinaifen.cpp: her staff for Ma Chao's spears in his costume, and her firework bomb
+bool GuinaifenStaff(const std::vector<uint8_t>*& pack, const std::vector<uint8_t>*& tex);
+bool GuinaifenWeapon(uint32_t unit, uint32_t info, int mesh);
 void XlBanditNoteActor(uint32_t unit, uint32_t actor);   // src/game/xl_bandit_peasants.cpp: XL 95's defeat scene
 }
 
@@ -195,6 +198,17 @@ void LoadZiluan(X86Context& ctx) {
     g_zl_loaded = g_zl_slots && LoadSlots(ctx, *pack, *tex, g_zl_slots, 5, "Ziluan's swords");
     LOGI("ziluan: his swords %s (slots %08X)", g_zl_loaded ? "loaded" : "NOT loaded", g_zl_slots);
 }
+constexpr uint32_t kGuinaifenMeshes = 6;   // her staff (two ways round), the bomb, its burst x 3
+uint32_t g_gui_slots = 0;
+bool g_gui_loaded = false;
+void LoadGuinaifen(X86Context& ctx) {
+    g_gui_loaded = false;
+    const std::vector<uint8_t>*pack = nullptr, *tex = nullptr;
+    if (!dw3::GuinaifenStaff(pack, tex)) return;
+    if (!g_gui_slots) g_gui_slots = mem::AllocSystem(kGuinaifenMeshes * kSlotSize, 16);
+    g_gui_loaded = g_gui_slots && LoadSlots(ctx, *pack, *tex, g_gui_slots, kGuinaifenMeshes, "Guinaifen's staff");
+    LOGI("guinaifen: her staff %s (slots %08X)", g_gui_loaded ? "loaded" : "NOT loaded", g_gui_slots);
+}
 void LoadStaff(X86Context& ctx) {
     g_staff_loaded = false;
     const std::vector<uint8_t>*pack = nullptr, *tex = nullptr;
@@ -214,6 +228,7 @@ void LoadGhost(X86Context& ctx) {
 // a unit's weapon mesh that is the staff's or the katana's: its slot (0: not)
 uint32_t StaffSlot(uint32_t unit, uint32_t info, uint32_t mesh) {
     if (g_sword_loaded && dw3::KafkaWeapon(unit, int(mesh))) return g_sword_slot;
+    if (g_gui_loaded && dw3::GuinaifenWeapon(unit, info, int(mesh))) return g_gui_slots;
     if (const int k = g_pole_loaded ? dw3::RaidenWeapon(unit, info, int(mesh)) : -1; k >= 0) return g_pole_slots + uint32_t(k) * kSlotSize;
     if (const int k = g_zl_loaded ? dw3::ZiluanWeapon(unit, info, int(mesh)) : -1; k >= 0) return g_zl_slots + uint32_t(k) * kSlotSize;
     const int k = g_staff_loaded ? dw3::HuTaoWeapon(unit, info, int(mesh)) : -1;
@@ -233,8 +248,9 @@ namespace dw3 {
 uint32_t HuTaoGhostMesh() { return g_ghost_loaded ? g_ghost_slot : 0; }
 uint32_t KafkaMesh(uint32_t i) { return g_sword_loaded && i < g_sword_count ? g_sword_slot + i * kSlotSize : 0; }
 uint32_t RaidenMesh(uint32_t i) { return g_pole_loaded && i < g_pole_count ? g_pole_slots + i * kSlotSize : 0; }   // (2 the sword)
+uint32_t GuinaifenMesh(uint32_t i) { return g_gui_loaded && i < kGuinaifenMeshes ? g_gui_slots + i * kSlotSize : 0; }
 // a hand's mesh (actor +0x1240 / +0x1244) that is one of the costumes' own weapons (src/game/weapon_guard.cpp)
-// 0: not one; 1 Kafka's, 2 the Raiden Shogun's, 3 Ziluan's, 4 Hu Tao's
+// 0: not one; 1 Kafka's, 2 the Raiden Shogun's, 3 Ziluan's, 4 Hu Tao's, 5 the Ma Chao costume's
 int CostumeWeaponSlot(uint32_t m) {
     auto in = [m](bool loaded, uint32_t first, uint32_t n) { return loaded && first && m >= first && m < first + n * kSlotSize; };
     if (!m) return 0;
@@ -242,6 +258,7 @@ int CostumeWeaponSlot(uint32_t m) {
     if (in(g_pole_loaded, g_pole_slots, g_pole_count)) return 2;
     if (in(g_zl_loaded, g_zl_slots, 5)) return 3;
     if (in(g_staff_loaded, g_staff_slots, 2) || in(g_ghost_loaded, g_ghost_slot, 1)) return 4;
+    if (in(g_gui_loaded, g_gui_slots, kGuinaifenMeshes)) return 5;
     return 0;
 }
 }  // namespace dw3
@@ -253,7 +270,7 @@ int CostumeWeaponSlot(uint32_t m) {
 void Dw3XlWeaponTexRoom(X86Context& ctx, uint8_t* base) {
     (void)base;
     for (uint32_t a : {ctx.esp + 8, ctx.esp + 12})
-        if (R32(a) == 0x28) W32(a, 0x30 + (dw3::HuTaoInstalled() ? 3 : 0) + (dw3::KafkaInstalled() ? 2 : 0) + (dw3::RaidenInstalled() ? 2 : 0) + (dw3::ZiluanInstalled() ? 2 : 0));   // (one more each)
+        if (R32(a) == 0x28) W32(a, 0x30 + (dw3::HuTaoInstalled() ? 3 : 0) + (dw3::KafkaInstalled() ? 2 : 0) + (dw3::RaidenInstalled() ? 2 : 0) + (dw3::ZiluanInstalled() ? 2 : 0) + (dw3::GuinaifenInstalled() ? 2 : 0));   // (one more each)
 }
 
 // [[hook]] at 0xE75CE, the end of the weapon loader 0xE7510 (669 in its slots, the pack freed): the 5th weapons'
@@ -268,6 +285,7 @@ void Dw3XlWeaponMeshesLoad(X86Context& ctx, uint8_t* base) {
     LoadSword(ctx);
     LoadPole(ctx);
     LoadZiluan(ctx);
+    LoadGuinaifen(ctx);
 }
 
 // [[hook]] at 0x46010, 0x45FE0 (a battle unit's weapon, unit +0x1150), ecx = the info's mesh index (esi the drawn

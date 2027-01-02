@@ -37,6 +37,11 @@ bool PackChanged(uint32_t& seen);   // src/game/lang_german.cpp: a pack switched
 
 namespace dw3 {
 bool XlHasItem(uint32_t unit, uint32_t item);   // src/game/xl_items.cpp
+bool GuardChallenge();                          // src/game/guard_challenge.cpp: a challenge for two to four
+bool ChallengeScores();                         // src/game/guard_challenge.cpp: Combo Mania for two to four, a score each
+void ChallengeHit(uint32_t attacker, uint32_t target);   // ... Balancing Act: who hit whom last
+uint32_t ChallengeWarrior(uint32_t unit);       // ... whose Warrior a unit is, player 3 (0) or 4 (1), 2 neither
+bool GuardBarsDrawn();                          // src/game/four_views.cpp: a Warrior's displays are, in its player's place
 }
 
 namespace {
@@ -63,8 +68,9 @@ struct Combo {
     uint8_t pop = 0;      // the grade's number popping (0-15; back to 0 when it changes)
     bool bonus = false;   // the attacker has the Seven Stars Blade
 };
-Combo g_combo[2];
-int g_perfects[2], g_greats[2], g_goods[2];   // this battle's
+constexpr int kPeople = 4;   // the two players; in Combo Mania for up to four players 3 and 4 too
+Combo g_combo[kPeople];
+int g_perfects[kPeople], g_greats[kPeople], g_goods[kPeople];   // this battle's
 uint32_t g_total = 0;                          // the combo points total
 
 int Curve(int c) { return c < 3 ? 0 : (c - 2) * 2; }
@@ -100,6 +106,8 @@ int Grade(const Combo& s) {
 int PlayerOf(uint32_t unit) {
     for (int p = 0; p < 2; p++)
         if (::kernel::R32(kPlayers + p * kPlayerSize + kPlayerUnit) == unit) return p;
+    if (unit && dw3::ChallengeScores())
+        if (const uint32_t p = dw3::ChallengeWarrior(unit); p < 2) return int(p) + 2;
     return -1;
 }
 
@@ -122,6 +130,8 @@ constexpr int kSpriteSize = 0xA0, kMaxSprites = 38;
 // (tools/xl/items_xbe.py: + 0x29200 to + 0x30000, under XL's item pictures): player, buffer
 constexpr uint32_t kPacketsAt = 0x5DB200, kPacketSize = 0x10 + kMaxSprites * kSpriteSize;
 static_assert(kPacketsAt + 4 * kPacketSize <= 0x5E2000, "past the spare memory");
+// Combo Mania for two to four: players 3 and 4's, and everyone's "PT" (4 people x 2 buffers), in memory of our own
+constexpr uint32_t kLabelSize = 0x10 + 2 * kSpriteSize, kMoreSize = 4 * kPacketSize + 8 * kLabelSize;
 enum Pal { kGold, kLetters, kBurst, kStreak, kBalls, kPals };
 
 struct Textures {
@@ -129,7 +139,21 @@ struct Textures {
     std::vector<uint8_t> file[kPals];
     uint32_t tex0[kPals][2] = {}; // the kept pictures' registers
     uint32_t packets[2][2] = {};  // player, buffer
+    uint32_t more = 0;            // kMoreSize
 } g_tex;
+
+bool More() {
+    static bool tried = false;
+    if (g_tex.more || tried) return g_tex.more != 0;
+    tried = true;
+    uint32_t at = 0, size = kMoreSize;
+    if (mem::AllocateVirtual(at, size, mem::kMemReserve | mem::kMemCommit, 4 /* PAGE_READWRITE */) != 0 || !at || at + kMoreSize > 0x10000000) {
+        LOGW("combo: no memory below 256 MB for players 3 and 4 (%08X)", at);
+        return false;
+    }
+    g_tex.more = at;
+    return true;
+}
 
 bool LoadFiles() {
     static uint32_t seen = 0;
@@ -169,10 +193,12 @@ bool Ready() {
 struct Batch {
     X86Context& ctx;
     uint32_t packet;
+    int down = 0;   // everything so many lines lower
     int n = 0;
     // a quad showing the picture's (u, v, w, h) over (x0, y0)-(x1, y1), alpha 0-128
     void Quad(int pal, uint32_t blend, int u, int v, int w, int h, int x0, int y0, int x1, int y1, int alpha) {
         if (n >= kMaxSprites || alpha <= 0 || x1 <= x0 || y1 <= y0) return;
+        y0 += down, y1 += down;
         uint32_t sp = packet + 0x10 + uint32_t(n) * kSpriteSize;
         ::kernel::CallGuest(ctx, kSprite,
                             {sp, g_tex.tex0[pal][0], g_tex.tex0[pal][1], uint32_t(x0), uint32_t(y0), kComboZ, uint32_t(u),
@@ -348,11 +374,8 @@ uint32_t& XlComboTotal() { return g_total; }    // xl_items.cpp keeps it in xl_i
 
 // [[hook]] at 0x1541B, a player's hit counted (the damage routine 0x14xxx: attacker [ebp + 8], target esi, attack info
 // ebx; after the target's hit count + 0x259 and the combo counter 0xB05A0, as XL calls its 0x245A10)
-void Dw3XlComboHit(X86Context& ctx, uint8_t* base) {
-    (void)base;
+static void ComboHit(X86Context& ctx, int p) {
     uint32_t attacker = ::kernel::R32(ctx.ebp + 8), target = ctx.esi;
-    int p = PlayerOf(attacker);
-    if (p < 0) return;
     Combo& s = g_combo[p];
     if (s.chain & 1) {   // a Perfect was reached: this hit starts a new chain
         if (s.perfect_timer == 0) return;
@@ -362,7 +385,8 @@ void Dw3XlComboHit(X86Context& ctx, uint8_t* base) {
         s.mask = 0;
         s.good_shown = s.great_shown = 0;
     }
-    s.bonus = dw3::XlHasItem(attacker, 33);   // the Seven Stars Blade (XL sets its flag here on each hit)
+    // the Seven Stars Blade (XL sets its flag here on each hit); not with a score each: players 3 and 4 have no items
+    s.bonus = !dw3::ChallengeScores() && dw3::XlHasItem(attacker, 33);
     s.window = 0x5C;
     // what was hit, once a combo each
     if ((s.mask & 0x3C0000) != 0x3C0000) {
@@ -414,7 +438,43 @@ void Dw3XlComboHit(X86Context& ctx, uint8_t* base) {
     }
 }
 
+void Dw3XlComboHit(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    if (const int p = PlayerOf(::kernel::R32(ctx.ebp + 8)); p >= 0) ComboHit(ctx, p);
+}
+// [[hook]] at 0x1541E, just past it, where the hits of all others come too: players 3 and 4's in Combo Mania
+void Dw3XlComboWarriorHit(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    dw3::ChallengeHit(::kernel::R32(ctx.ebp + 8), ctx.esi);
+    if (!dw3::ChallengeScores()) return;
+    if (const int p = PlayerOf(::kernel::R32(ctx.ebp + 8)); p >= 2) ComboHit(ctx, p);
+}
+
 void ManiaLabel(X86Context& ctx);   // below
+
+// person's combo (0 to 3) with player p's displays (0, 1)
+static void ComboDraw(X86Context& ctx, uint32_t p, int person) {
+    Combo& s = g_combo[person];
+    bool any = s.window > 0 || s.perfect_timer < kPerfectEnd || s.great_timer < kGreatEnd || s.good_timer < kGoodEnd;
+    if (!any || !Ready() || (person > 1 && !More())) return;
+    uint32_t buffer = ::kernel::R32(kBuffer) & 1;
+    bool split = (::kernel::R32(kSplit) & 0x400) != 0;
+    // two screens: player 2's in its own half (they were on player 1's); 224 lines and what keeps all of it below the line
+    // from where taller_view.cpp moves that half's lower panels, so it stays in one piece
+    constexpr int kSecond = 239;
+    Batch b{ctx, person < 2 ? g_tex.packets[person][buffer] : g_tex.more + (uint32_t(person - 2) * 2 + buffer) * kPacketSize, split && p ? kSecond : 0};
+    if (s.window > 0) Gauge(b, s, split);
+    if (s.perfect_timer < kPerfectEnd) Perfect(b, s, split);
+    if (s.great_timer < kGreatEnd) Great(b, s, split);
+    if (s.good_timer < kGoodEnd) Good(b, s, split);
+    b.Send(buffer);
+}
+namespace dw3 {
+// four_views.cpp: player p's Warrior's own, where its displays are drawn
+void XlComboWarriorDraw(X86Context& ctx, uint32_t p) {
+    if (ChallengeScores()) ComboDraw(ctx, p, int(p) + 2);
+}
+}  // namespace dw3
 
 // [[hook]] at 0x433C0, the HUD's per player draw (player [esp + 4]; the hit counter's): the combo's grade and messages
 void Dw3XlComboHud(X86Context& ctx, uint8_t* base) {
@@ -422,20 +482,10 @@ void Dw3XlComboHud(X86Context& ctx, uint8_t* base) {
     uint32_t p = ::kernel::R32(ctx.esp + 4);
     if (p > 1) return;
     if (p == 0) ManiaLabel(ctx);
-    Combo& s = g_combo[p];
-    bool any = s.window > 0 || s.perfect_timer < kPerfectEnd || s.great_timer < kGreatEnd || s.good_timer < kGoodEnd;
-    if (!any || !Ready()) return;
-    uint32_t buffer = ::kernel::R32(kBuffer) & 1;
-    bool split = (::kernel::R32(kSplit) & 0x400) != 0;
-    Batch b{ctx, g_tex.packets[p][buffer]};
-    if (s.window > 0) Gauge(b, s, split);
-    if (s.perfect_timer < kPerfectEnd) Perfect(b, s, split);
-    if (s.great_timer < kGreatEnd) Great(b, s, split);
-    if (s.good_timer < kGoodEnd) Good(b, s, split);
-    b.Send(buffer);
+    ComboDraw(ctx, p, int(p));
 }
 
-// ---- Combo Mania's score (XL 0x229870, slot 100, player 1 only) ----
+// ---- Combo Mania's score (XL 0x229870, slot 100, player 1 only; here for two to four one each) ----
 // Each chain adds the highest grade it reaches (each rise of the grade adds the rise; the chain after a Perfect adds its
 // whole grade), and a Perfect adds 50 more (shown as a "50" pop-up): 9999 at most. XL's group 5 / 6 trigger records
 // (on a Perfect, on beating the record) are empty in its Combo Mania file, so nothing more. The score takes the K.O.
@@ -444,28 +494,33 @@ int XlChallengeStage();   // src/game/xl_variant.cpp: 2 = Combo Mania
 namespace {
 struct Mania {
     int score = 0, bonus = 0, last_grade = 0, last_perfects = 0;
-} g_mania;
+} g_mania[kPeople];
 
 bool ManiaOn() { return XlChallengeStage() == 2; }
 
-void ManiaFrame(const Combo& s) {
-    g_mania.bonus = 0;
+void ManiaFrame(Mania& m, const Combo& s) {
+    m.bonus = 0;
     int g = s.window > 0 ? std::max(Grade(s), 0) : 0;
     int pf = s.window > 0 ? int((s.chain + 1) >> 1) : 0;
     if (pf <= 0 && g <= 0) {
-        g_mania.last_perfects = g_mania.last_grade = 0;
+        m.last_perfects = m.last_grade = 0;
         return;
     }
-    if (g != 0 && g != g_mania.last_grade) {
-        g_mania.score += g_mania.last_grade == 100 ? g : g - g_mania.last_grade;
-        if (g == 100) g_mania.bonus = 50, g_mania.score += 50;
-        g_mania.score = std::min(g_mania.score, 9999);
+    if (g != 0 && g != m.last_grade) {
+        m.score += m.last_grade == 100 ? g : g - m.last_grade;
+        if (g == 100) m.bonus = 50, m.score += 50;
+        m.score = std::min(m.score, 9999);
     }
-    g_mania.last_perfects = pf, g_mania.last_grade = g;
+    m.last_perfects = pf, m.last_grade = g;
 }
 }  // namespace
 
-int XlComboManiaScore() { return g_mania.score; }
+int XlComboManiaScore(int person) { return g_mania[person & 3].score; }
+// a challenge for two to four about to begin (guard_challenge.cpp): nobody has points left over
+void XlComboManiaStart() {
+    for (Mania& m : g_mania) m = Mania{};
+    for (Combo& s : g_combo) s = Combo{};
+}
 
 namespace dw3 {
 // a unit's power-up timers counted down this frame (xl_items.cpp's 0x793F0 hook): for a player's unit, its combo's
@@ -474,7 +529,8 @@ void XlComboFrame(uint32_t unit) {
     int p = PlayerOf(unit);
     if (p < 0) return;
     Combo& s = g_combo[p];
-    if (p == 0 && ManiaOn()) ManiaFrame(s);
+    // (together the points stand once it is decided: who won is said then)
+    if (ManiaOn() && (dw3::ChallengeScores() ? !(::kernel::G<uint8_t>(0x411927) & 0x1F) : p == 0)) ManiaFrame(g_mania[p], s);
     if (s.window > 0) {
         int g = Grade(s);
         if (g >= 100) {
@@ -522,7 +578,7 @@ void XlComboReset(uint32_t unit) {
     if (p < 0) return;
     g_combo[p] = Combo{};
     g_perfects[p] = g_greats[p] = g_goods[p] = 0;
-    if (p == 0) g_mania = Mania{};
+    g_mania[p] = Mania{};
 }
 
 // the battle's Perfects and Greats so far (XL's player bytes + 0x84 / + 0x85)
@@ -701,26 +757,35 @@ uint32_t g_pt_text = 0;
 void HideKoLabel(uint32_t p) {   // XL: the label packet's second sprite's alpha 0, every frame
     for (uint32_t b = 0; b < 2; b++) ::kernel::G<uint8_t>(kHudPlayers + p * kHudSize + b * 0x150 + 0x123) = 0;
 }
+// whose score a K.O. counter shows (player p's; a Warrior's borrowed one), null it shows K.O.s
+Mania* CounterOf(uint32_t p) {
+    if (!ManiaOn() || p > 1) return nullptr;
+    if (dw3::ChallengeScores()) return &g_mania[p + (dw3::GuardBarsDrawn() ? 2 : 0)];
+    return p == 0 ? &g_mania[0] : nullptr;
+}
 }  // namespace
 
 // [[hook]] at 0x80339, the K.O. counter's frame (K.O.s in eax; counter esi = 0x4084D8 + player * 0x1D70): Combo
-// Mania's score for player 1
+// Mania's score
 void Dw3XlManiaCounter(X86Context& ctx, uint8_t* base) {
     (void)base;
-    if (!ManiaOn() || ctx.esi != kHudPlayers + kCounter) return;
-    ctx.eax = uint32_t(g_mania.score);
-    HideKoLabel(0);
+    const uint32_t p = (ctx.esi - kHudPlayers - kCounter) / kHudSize;
+    const Mania* m = CounterOf(p);
+    if (!m) return;
+    ctx.eax = uint32_t(m->score);
+    HideKoLabel(p);
 }
 
 // [[hook]] at 0x80364, the counter's pop-up (counter esi, value ecx; on_true 0x8039A, its end): in Combo Mania "50"
 // for each Perfect (XL 0x1C4620's slot-100 branch) in place of the next 50 K.O.s
 bool Dw3XlManiaPopup(X86Context& ctx, uint8_t* base) {
     (void)base;
-    if (!ManiaOn() || ctx.esi != kHudPlayers + kCounter) return false;
+    const Mania* m = CounterOf((ctx.esi - kHudPlayers - kCounter) / kHudSize);
+    if (!m) return false;
     uint32_t c = ctx.esi;
     int timer = int(::kernel::R32(c + 8));
     if (timer == 0) {
-        int b = g_mania.bonus;
+        int b = m->bonus;
         if (b == 0) ::kernel::W32(c + 0xC, 0);
         else if (int(::kernel::R32(c + 0xC)) < b) ::kernel::W32(c + 0xC, uint32_t(b)), ::kernel::W32(c + 8, 0x18);
     } else {
@@ -732,22 +797,21 @@ bool Dw3XlManiaPopup(X86Context& ctx, uint8_t* base) {
 // [[hook]] at 0x80282, the counter set up for a battle (player's HUD esi): Combo Mania starts at its score, no pop-up
 void Dw3XlManiaCounterStart(X86Context& ctx, uint8_t* base) {
     (void)base;
-    if (!ManiaOn() || ctx.esi != kHudPlayers) return;
-    ::kernel::W32(ctx.esi + kCounter + 4, uint32_t(g_mania.score));
+    const Mania* m = CounterOf((ctx.esi - kHudPlayers) / kHudSize);
+    if (!m) return;
+    ::kernel::W32(ctx.esi + kCounter + 4, uint32_t(m->score));
     ::kernel::W32(ctx.esi + kCounter + 0xC, 0);
 }
 
-// "PT" beside the score (XL's 590, 388), green as XL's; from the HUD's per player draw (Dw3XlComboHud)
-void ManiaLabel(X86Context& ctx) {
-    if (!ManiaOn() || (::kernel::R32(kSplit) & 0x400)) return;
+// "PT" beside a score at `y`, green as XL's
+static void PointsLabel(X86Context& ctx, uint32_t pk, int x, int y, int size) {
     if (!g_pt_text) {
         g_pt_text = mem::AllocSystem(16, 16);
         std::memcpy(::kernel::HostPtr(g_pt_text), "PT", 3);
     }
     uint32_t buffer = ::kernel::R32(kBuffer) & 1;
-    uint32_t pk = kPtAt + buffer * kPtSize;
     ::kernel::CallGuest(ctx, kPacket, {pk, 2 * kSpriteSize / 16});
-    ::kernel::CallGuest(ctx, 0x8A3A0, {pk + 0x10, 2, 590, 388, kZ, 20, 20, g_pt_text});   // XL's place: beside the score
+    ::kernel::CallGuest(ctx, 0x8A3A0, {pk + 0x10, 2, uint32_t(x), uint32_t(y), kZ, uint32_t(size), uint32_t(size), g_pt_text});
     for (uint32_t i = 0; i < 2; i++) {
         uint32_t sp = pk + 0x10 + i * kSpriteSize;
         ::kernel::G<uint8_t>(sp + 0x70) = 0x20, ::kernel::G<uint8_t>(sp + 0x71) = 0xA0;
@@ -755,6 +819,22 @@ void ManiaLabel(X86Context& ctx) {
         ::kernel::G<float>(sp + 0x74) = 1.0f;
     }
     ::kernel::CallGuest(ctx, kSend, {kLists + buffer * 32, pk, kPtSize / 16, 0, 0, 0});
+}
+// XL's place, 590, 388; from the HUD's per player draw (Dw3XlComboHud)
+void ManiaLabel(X86Context& ctx) {
+    if (!ManiaOn() || (::kernel::R32(kSplit) & 0x400)) return;
+    PointsLabel(ctx, kPtAt + (::kernel::R32(kBuffer) & 1) * kPtSize, 590, 388, 20);
+}
+// [[hook]] at 0x80D90, a K.O. counter about to be sent (player [esp + 4], two screens [esp + 8]): the same beside each score
+void Dw3XlManiaPoints(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    const uint32_t p = ::kernel::R32(ctx.esp + 4);
+    if (!::kernel::R32(ctx.esp + 8) || !dw3::ChallengeScores() || !CounterOf(p) || !More()) return;
+    const X86Context saved = ctx;
+    const uint32_t person = p + (dw3::GuardBarsDrawn() ? 2 : 0);
+    const uint32_t at = g_tex.more + 4 * kPacketSize + (person * 2 + (::kernel::R32(kBuffer) & 1)) * kLabelSize;
+    PointsLabel(ctx, at, 600, 188 + int(p) * 0xE0, 16);   // the digits are 0.8 of one player's (0x804B8), from x 483, line 161
+    ctx = saved;
 }
 
 // [[hook]] at 0xB469B, the results' type (eax: 0 Endurance, by K.O.s; 1 Time Attack, by time): Speed Demon by time,
@@ -771,10 +851,12 @@ void Dw3XlResultsType(X86Context& ctx, uint8_t* base) {
     ctx.eax = st == 0 && !XlIronman(nullptr) ? 1 : 0;
 }
 
-// [[hook]] at 0xB475B, a player's K.O.s for the results (ecx; player info edi): Combo Mania's score for player 1
+// [[hook]] at 0xB475B, a player's K.O.s for the results (ecx; player info edi): Combo Mania's score for player 1,
+// for two to four player 2's too
 void Dw3XlResultsKos(X86Context& ctx, uint8_t* base) {
     (void)base;
     int total = 0;
-    if (ctx.edi == 0x4117B8 && XlIronman(&total)) ctx.ecx = uint32_t(total);   // Ironman: its running total
-    else if (ManiaOn() && ctx.edi == 0x4117B8) ctx.ecx = uint32_t(g_mania.score);
+    if ((ctx.edi == 0x4117B8 || dw3::GuardChallenge()) && XlIronman(&total)) ctx.ecx = uint32_t(total);   // Ironman: its running total
+    else if (ManiaOn() && ctx.edi == 0x4117B8) ctx.ecx = uint32_t(g_mania[0].score);
+    else if (dw3::ChallengeScores() && ctx.edi == 0x4117B8 + 0x78) ctx.ecx = uint32_t(g_mania[1].score);
 }

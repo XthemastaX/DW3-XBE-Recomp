@@ -178,6 +178,12 @@ const uint8_t* DongBaiArt(int look);
 const uint8_t* DongBaiFace(int look);
 const uint8_t* DongBaiGameOver(int look);
 void DongBaiBattle(bool on, int look, int cpu);
+// src/game/guinaifen.cpp: Ma Chao's costume (k = 14 here, costume value 2) from the user's add-on pack
+bool GuinaifenReady();
+const uint8_t* GuinaifenArt();
+const uint8_t* GuinaifenFace();
+const uint8_t* GuinaifenGameOver();
+void GuinaifenBattle(bool on);
 uint32_t CostumeMirrorType();   // a mirror match's character type (~0: none): the face cache keeps the stock face
 void CostumeMirrorEnd();
 void CostumeUnitsReset();
@@ -324,7 +330,7 @@ constexpr uint32_t kTexOk = 0x53544558, kPalOk = 0x5350414C;   // + 0x60 of an u
 constexpr uint32_t kPicBytes = 0x1E800;       // one key art chunk (0x3D sectors)
 constexpr uint32_t kArtW = 0x180, kArtH = 0x140, kTileW = 0x80, kTileH = 0x40;
 constexpr uint32_t kFaceW = 0x40, kFaceH = 0x50;
-constexpr uint8_t kZhaoYun = 0, kGuanYu = 1, kLuXun = 7, kCaoCao = 0xB, kLuBu = 0xC, kSsx = 0xD, kDongZhuo = 17, kZhenJi = 30, kNuWa = 0x28, kNone = 0x29;
+constexpr uint8_t kZhaoYun = 0, kGuanYu = 1, kLuXun = 7, kCaoCao = 0xB, kLuBu = 0xC, kSsx = 0xD, kDongZhuo = 17, kMaChao = 19, kZhenJi = 30, kNuWa = 0x28, kNone = 0x29;
 constexpr uint8_t kCostumeTactics = 2;
 constexpr uint8_t kPrev = 1, kNext = 2;       // the carousel's directions (0x377D0's 3rd arg): button 8, button 4
 constexpr bool kOtherWayBack = false;         // true: from the stop the other direction goes back to normal, no move
@@ -342,18 +348,19 @@ constexpr bool kOtherWayBack = false;         // true: from the stop the other d
 // 10 Lu Bu (Lu Ling Qi, an add-on pack: src/game/lingqi.cpp): his third stop, costume 4
 // 11 Dong Zhuo (Dong Bai, an add-on pack: src/game/dongbai.cpp), costume 2; 12 the same in her plaid dress, costume 3
 // 13 Lu Xun (Lu Ling Qi, the same pack as 10), costume 2
-constexpr int kStops = 14, kLingQi = 10, kDongBai = 11, kDongBai2 = 12, kLingQiXun = 13;
-constexpr uint8_t kStopChar[kStops] = {kLuBu, kSsx, kNuWa, kLuBu, kCaoCao, kZhaoYun, kZhenJi, kZhaoYun, kGuanYu, kNuWa, kLuBu, kDongZhuo, kDongZhuo, kLuXun};
+// 14 Ma Chao (an add-on pack: src/game/guinaifen.cpp), costume 2
+constexpr int kStops = 15, kLingQi = 10, kDongBai = 11, kDongBai2 = 12, kLingQiXun = 13, kGuinaifen = 14;
+constexpr uint8_t kStopChar[kStops] = {kLuBu, kSsx, kNuWa, kLuBu, kCaoCao, kZhaoYun, kZhenJi, kZhaoYun, kGuanYu, kNuWa, kLuBu, kDongZhuo, kDongZhuo, kLuXun, kMaChao};
 constexpr uint8_t kCostumeDw2 = 3, kCostumeThird = 4;
 constexpr uint8_t kStopCostume[kStops] = {kCostumeTactics, kCostumeTactics, kCostumeTactics,
                                           kCostumeDw2,     kCostumeTactics, kCostumeTactics, kCostumeTactics, kCostumeDw2, kCostumeTactics,
-                                          kCostumeDw2, kCostumeThird, kCostumeTactics, kCostumeDw2, kCostumeTactics};
+                                          kCostumeDw2, kCostumeThird, kCostumeTactics, kCostumeDw2, kCostumeTactics, kCostumeTactics};
 const char* const kStopName[kStops] = {"Lu Bu (Tactics)", "Sun Shang Xiang (Tactics)", "Nu Wa (WO2)", "Lu Bu (DW2)",
                                        "Cao Cao (Ziluan)", "Zhao Yun (Hu Tao)", "Zhen Ji (Kafka)", "Zhao Yun (Hu Tao, Cherries Snow-Laden)",
                                        "Guan Yu (Raiden Shogun)", "Nu Wa (WO2, second colour)", "Lu Bu (Lu Ling Qi)",
-                                       "Dong Zhuo (Dong Bai)", "Dong Zhuo (Dong Bai, plaid)", "Lu Xun (Lu Ling Qi)"};
+                                       "Dong Zhuo (Dong Bai)", "Dong Zhuo (Dong Bai, plaid)", "Lu Xun (Lu Ling Qi)", "Ma Chao (Guinaifen)"};
 int Tk(uint32_t c) {   // the character's costume-2 stop
-    return c == kLuBu ? 0 : c == kSsx ? 1 : c == kNuWa ? 2 : c == kCaoCao ? 4 : c == kZhaoYun ? 5 : c == kZhenJi ? 6 : c == kGuanYu ? 8 : c == kDongZhuo ? kDongBai : c == kLuXun ? kLingQiXun : -1;
+    return c == kLuBu ? 0 : c == kSsx ? 1 : c == kNuWa ? 2 : c == kCaoCao ? 4 : c == kZhaoYun ? 5 : c == kZhenJi ? 6 : c == kGuanYu ? 8 : c == kDongZhuo ? kDongBai : c == kLuXun ? kLingQiXun : c == kMaChao ? kGuinaifen : -1;
 }
 int SecondStop(uint32_t c) { return c == kLuBu ? 3 : c == kZhaoYun ? 7 : c == kNuWa ? 9 : c == kDongZhuo ? kDongBai2 : -1; }   // ... costume-3 stop
 int ThirdStop(uint32_t c) { return c == kLuBu ? kLingQi : -1; }   // ... costume-4 stop
@@ -404,6 +411,7 @@ const uint8_t* ArtOf(int k) {   // the TIM2 chunk of picture k (XL 1474 #82 + k)
     if (k == 8) return dw3::RaidenArt();
     if (k == kLingQi || k == kLingQiXun) return dw3::LingQiArt(k == kLingQiXun);
     if (k == kDongBai || k == kDongBai2) return dw3::DongBaiArt(k - kDongBai);
+    if (k == kGuinaifen) return dw3::GuinaifenArt();
     LoadFiles();
     return g_files.art.empty() ? nullptr : g_files.art.data() + k * kPicBytes;
 }
@@ -416,6 +424,7 @@ const uint8_t* GameOverOf(int k) {   // Tactics Game Over picture k (0 Lu Bu, 1 
     if (k == 8) return dw3::RaidenGameOver();    // the same (else Guan Yu's own)
     if (k == kLingQi || k == kLingQiXun) return dw3::LingQiGameOver(k == kLingQiXun);     // the same (else his own)
     if (k == kDongBai || k == kDongBai2) return dw3::DongBaiGameOver(k - kDongBai);   // the same (else Dong Zhuo's own)
+    if (k == kGuinaifen) return dw3::GuinaifenGameOver();   // the same (else Ma Chao's own)
     LoadFiles();
     return g_files.gameover.empty() ? nullptr : g_files.gameover.data() + k * kGameOverBytes;
 }
@@ -428,6 +437,7 @@ const uint8_t* FaceOf(int k) {   // entry k of the face container (as 0xD88A0), 
     if (k == 8) return dw3::RaidenFace();
     if (k == kLingQi || k == kLingQiXun) return dw3::LingQiFace(k == kLingQiXun);
     if (k == kDongBai || k == kDongBai2) return dw3::DongBaiFace(k - kDongBai);
+    if (k == kGuinaifen) return dw3::GuinaifenFace();
     LoadFiles();
     const std::vector<uint8_t>& d = g_files.faces;
     if (d.size() < 16) return nullptr;
@@ -620,6 +630,7 @@ bool StopAllowedK(uint32_t slot, int k) {
     if (k == 8) return dw3::RaidenReady();    // Guan Yu's Raiden Shogun costume: the same
     if (k == kLingQi || k == kLingQiXun) return dw3::LingQiReady(k == kLingQiXun);   // Lu Bu's and Lu Xun's Lu Ling Qi costumes: the same
     if (k == kDongBai || k == kDongBai2) return dw3::DongBaiReady(k - kDongBai);   // Dong Zhuo's Dong Bai costumes: the same
+    if (k == kGuinaifen) return dw3::GuinaifenReady();   // Ma Chao's costume: the same
     if (!dw3::XlTacticsUnlocked(k)) return false;   // XL: only once unlocked ([0x29CCF8] / [0x29CCFC])
     // XL's warrior pick (src/game/xl_warrior.cpp, slot 2 in Free Mode) has it too (user, 2026-11-07; XL: 0x334AF7)
     return ArtOf(k) != nullptr;
@@ -968,6 +979,7 @@ void BattleSetUp(X86Context& ctx, bool again) {
     if (!dw3::HuTaoAltReady()) want[7] = false;
     for (int d = 0; d < 2; d++)
         if (!dw3::DongBaiReady(d)) want[kDongBai + d] = false;   // the same for Dong Bai
+    if (!dw3::GuinaifenReady()) want[kGuinaifen] = false;   // the same for Ma Chao's costume
     for (int k = 0; k < kStops; k++) {
         if (k == 2 && !dw3::Wo2NuWaReady()) want[k] = false;   // the Mods switch off: nothing of WO2
         if (k == 4 && !dw3::ZiluanReady()) want[k] = false;    // the same for Ziluan
@@ -992,6 +1004,8 @@ void BattleSetUp(X86Context& ctx, bool again) {
             dw3::LingQiBattle(1, want[k], false);   // the same
         } else if (k == kDongBai) {
             dw3::DongBaiBattle(want[kDongBai] || want[kDongBai2], want[kDongBai] ? 0 : 1, -1);   // the same, both dresses
+        } else if (k == kGuinaifen) {
+            dw3::GuinaifenBattle(want[k]);   // the same
         } else {
             // both players this character, one in costume 2: the costume for that player only, else per type
             int mp = want[k] && !dw3::g_tactics_enemy ? MirrorPlayer(kStopChar[k]) : -1;
@@ -1149,6 +1163,7 @@ void CpuBeside(X86Context& ctx, uint32_t c) {
             else if (type == kLingQi) dw3::LingQiBattle(0, on, false);
             else if (type == kLingQiXun) dw3::LingQiBattle(1, on, false);
             else if (type == kDongBai || type == kDongBai2) dw3::DongBaiBattle(on, type - kDongBai, -1);
+            else if (type == kGuinaifen) dw3::GuinaifenBattle(on);
             else if (on) dw3::XlTacticsMirror(type, mine);
             else dw3::XlTacticsFiles(type, false);
         };
@@ -1213,6 +1228,7 @@ void Dw3XlTacticsBattleOver(X86Context& ctx, uint8_t* base) {
         else if (k == 5) dw3::HuTaoBattle(false, 0, -1);
         else if (k == 7 || k == 9 || k == kLingQi || k == kDongBai2) continue;
         else if (k == kDongBai) dw3::DongBaiBattle(false, 0, -1);
+        else if (k == kGuinaifen) dw3::GuinaifenBattle(false);
         else if (k == kLingQiXun) dw3::LingQiBattle(1, false, false);
         else if (k == 6) dw3::KafkaBattle(false);
         else if (k == 8) dw3::RaidenBattle(false);
@@ -1295,6 +1311,7 @@ void HoldStopFace(X86Context& ctx, uint32_t c, uint32_t costume) {
     if (k == 8 && !dw3::RaidenReady()) return;
     if ((k == kLingQi || k == kLingQiXun) && !dw3::LingQiReady(k == kLingQiXun)) return;
     if ((k == kDongBai || k == kDongBai2) && !dw3::DongBaiReady(k - kDongBai)) return;
+    if (k == kGuinaifen && !dw3::GuinaifenReady()) return;
     RegGuard keep(ctx);
     FaceHold(ctx, k);
 }
@@ -1341,16 +1358,28 @@ void Dw3CostumeFacePause(X86Context& ctx, uint8_t* base) {
     (void)base;
     if (ctx.edi < 32) HoldPlayerFace(ctx, ctx.edi / 16);
 }
+namespace dw3 {
+// ... players 3 and 4's (guard_pause.cpp): 0x894E0 with officer `face`'s in that costume
+void CostumeFaceDraw(X86Context& ctx, uint32_t face, bool grey, uint32_t costume) {
+    ctx.esp -= 4;
+    W32(ctx.esp, face);
+    HoldStopFace(ctx, face, costume);
+    ctx.esp += 4;
+    ::kernel::CallGuest(ctx, 0x894E0, {face, grey});
+    Dw3XlTacticsFaceDone(ctx, nullptr);
+}
+}  // namespace dw3
+
 // ---- the select's name for a costume with its own (X, 2026-12-21) ----
 // The name under the key art (0x7FC20(0, [0x372934] the name number, 7, 0x94, 0x100, ...): each frame at 0x36407, as
 // built at 0x365A4) while the active slot is on a costume stop that makes the officer someone else: that costume's cell
 // in the name pictures (ziluan.cpp / hutao.cpp / kafka.cpp / raiden.cpp put them there; jp_names.cpp Dw3JpSpareCellOk
-// lets 330-335 through in any language). A costume of the officer himself (Tactics, Nu Wa's WO2, Lu Bu's DW2) keeps his.
+// lets 329-335 through in any language). A costume of the officer himself (Tactics, Nu Wa's WO2, Lu Bu's DW2) keeps his.
 // A new pack with its own name: its cell here, by its stop.
 namespace {
 constexpr uint32_t kStopNameCell[kStops] = {0, 0, 0, 0, 335 /* Ziluan */, 334 /* Hu Tao */, 333 /* Kafka */,
                                             334 /* Hu Tao, Cherries Snow-Laden */, 332 /* the Raiden Shogun */, 0,
-                                            331 /* Lu Ling Qi */, 330 /* Dong Bai */, 330 /* Dong Bai, plaid */, 331 /* Lu Ling Qi */};
+                                            331 /* Lu Ling Qi */, 330 /* Dong Bai */, 330 /* Dong Bai, plaid */, 331 /* Lu Ling Qi */, 329 /* Ma Chao's costume */};
 int g_name_logs = 0;
 }  // namespace
 // [[hook]] at 0x36407 and 0x365A4 (before jp_names.cpp's): [esp] the kind (0 a name), [esp + 4] the number

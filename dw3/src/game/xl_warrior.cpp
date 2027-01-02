@@ -23,8 +23,9 @@
 //   for it and the token used; the cut-in moves the warrior as player 2's unit.
 // - with the mod "Joint Musou with your Warrior bodyguard" in a battle of two (X, 25 Dec 2026): each player with an Xbox
 //   Warrior bodyguard has it as partner too, beside the other player. The game knows one pair, so which one it is gets
-//   decided as a Musou starts (Dw3JointStart, the nearer) and stands in for players 1 and 2 until it is over (g_pair).
-//   The cut-in is one full picture with player 1's camera: for player 2's pair that one stands where player 2's is, the game takes
+//   decided as a Musou starts (Dw3JointStart, the nearer) and stands in for players 1 and 2 until it is over (g_pair). A
+//   bodyguard that a person plays (guard_players.cpp) presses Musou itself, and may be the one who starts. The cut-in is
+//   one full picture with player 1's camera: for player 2's pair that one stands where player 2's is, the game takes
 //   player 1's back off its pile afterwards.
 // - the warrior's defeat as XL (XL 0x1CA490 / 0x1CBBAC / 0x174A60; side-session-notes xl_warrior_death.md): "Bodyguard
 //   has retreated!" (src/game/xl_bg_battle.cpp), then every time (the Xbox: 1 in 4) the officer's own last words
@@ -47,6 +48,7 @@
 namespace dw3 {
 std::filesystem::path XlRunanFile(const char* name);   // src/game/lang_german.cpp
 }
+#include "common/settings_ui.h"
 #include "core/log.h"
 #include "game/own_pictures.h"
 #include "game/xl_bodyguards.h"
@@ -62,6 +64,19 @@ bool& AnyWarrior() { return g_any_warrior; }
 // Mods window: more ways to the warrior's joint Musou than the 100 K.O.s (WarriorCharged below)
 bool g_warrior_joint = false;
 bool& WarriorJoint() { return g_warrior_joint; }
+void GuardGainsSaved();                                                // guard_level.cpp: what bodyguards gained, into the records
+void GuardGainsForget();
+void FourViewsKosSaved();                                              // four_views.cpp: the bodyguards' K.O.s
+void FourViewsKosStart(bool resumed);
+void GuardMapSaved();                                                  // guard_map.cpp: where the bodyguards were
+void GuardMapStart(bool resumed);
+void JoinSaved();                                                      // guard_join.cpp: who joined at the character select
+void JoinStart(bool resumed);
+bool JoinParty();
+uint32_t GuardNpc(uint32_t p);                                         // guard_npc.cpp: the NPC player p's is, 0 none
+bool GuardSteered(uint32_t unit);                                      // guard_players.cpp: a person plays it
+bool GuardPresses(X86Context& ctx, uint32_t unit, uint32_t buttons);   // ... and has just pressed one of them
+bool GuardBarsDrawn();   // four_views.cpp: the bars being drawn in the player's place are a bodyguard's
 }
 
 namespace {
@@ -304,8 +319,13 @@ void Dw3WarriorJointPickup(X86Context& ctx, uint8_t* base) {
     (void)base;
     if (!dw3::g_warrior_joint || ctx.esi < 0x11 || ctx.esi > 0x15 || ctx.esi == 0x13 || ctx.esi == 0x14) return;
     if (!ctx.edi) return;
-    const uint32_t p = ctx.edi == Player(1) && Two() ? 1 : 0;
-    if (G<uint8_t>(ctx.edi + 0x242) != 0) return;
+    uint32_t p = ctx.edi == Player(1) && Two() ? 1 : 0;
+    if (G<uint8_t>(ctx.edi + 0x242) != 0) {   // or by a warrior somebody plays
+        if (!dw3::GuardSteered(ctx.edi)) return;
+        for (p = 0; p < 2 && (!Active(p) || Warrior(p) != ctx.edi); p++) {}
+        if (p == 2) return;
+        if (const uint32_t u = Player(p); u && !G<uint8_t>(u + 0x24A)) G<uint16_t>(u + 0x232) = G<uint16_t>(u + 0x262);
+    }
     if (!Active(p)) return;
     if (ctx.esi != 0x15) g_token[p] = true;
     if (uint32_t w = Warrior(p)) G<uint16_t>(w + 0x232) = G<uint16_t>(w + 0x262);   // the warrior's gauge fills with it
@@ -414,13 +434,28 @@ bool Dw3JointStart(X86Context& ctx, uint8_t* base) {
         g_pair = {ctx.ebx, other, 0, false};
         g_pairs = 0;
     }
-    LOGI("xl warrior: player %u starts a Double Musou with %s %08X", p + 1, g_pair.warrior ? "the warrior" : "the other player",
-         g_pair.partner);
+    LOGI("xl warrior: player %u starts a Double Musou with %s %08X%s", p + 1, g_pair.warrior ? "the warrior" : "the other player",
+         g_pair.partner, g_pair.warrior && dw3::GuardSteered(w) ? " (played, has to press Musou)" : "");
     return false;
 }
 
+// [[hook]] at 0x8B67B, anyone else's musou (unit ebx) at its start frame: a warrior's that a person plays has the battle
+// wait for its player, as the player's own does (0x8B63F, 0x8B646)
+void Dw3JointStartGuard(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    if (!g_active[0] && !g_active[1]) return;
+    for (uint32_t p = 0; p < 2; p++) {
+        if (!g_active[p] || Warrior(p) != ctx.ebx || !(PairsOf(p) & With(p)) || !dw3::GuardSteered(ctx.ebx)) continue;
+        g_pairs &= ~(kBoth | With(p));
+        g_pair = {ctx.ebx, Player(p), p, true};
+        W32(kFlagsSet, R32(kFlagsSet) | 0x10000 | (0x2000u << p));
+        W32(kFlagsClear, R32(kFlagsClear) | kReady);
+        LOGI("xl warrior: player %u's warrior %08X starts a Double Musou, the player has to press Musou", p + 1, ctx.ebx);
+    }
+}
+
 // [[hook]] at 0x709C1 in the partner's wait (0x70990; edi = the partner, 1 = player 2; on_true 0x709DC, past its pad
-// read): a warrior as the partner, its gauge filled and its musou pressed (XL 0x147BC0)
+// read): a warrior as the partner, its gauge filled and its musou pressed (XL 0x147BC0) or its own controller read
 bool Dw3XlWarriorPartner(X86Context& ctx, uint8_t* base) {
     (void)base;
     if (!g_pair.partner) return false;
@@ -437,8 +472,8 @@ bool Dw3XlWarriorPartner(X86Context& ctx, uint8_t* base) {
         ctx.esi = g_pair.starter;
         return true;
     }
-    g_pair.press = true;
-    G<uint16_t>(w + 0x232) = G<uint16_t>(w + 0x262);
+    g_pair.press = !dw3::GuardSteered(w) || dw3::GuardPresses(ctx, w, 4);
+    if (g_pair.press) G<uint16_t>(w + 0x232) = G<uint16_t>(w + 0x262);
     return true;
 }
 
@@ -703,14 +738,19 @@ void Dw3XlWarriorInterimSave(X86Context& ctx, uint8_t* base) {
         g_saved.officer = G<uint8_t>(kPlayers + 0x75);
         g_saved.alt = G<uint8_t>(kPlayers + 0x77);
     }
-    LOGI("xl warrior: interim save%s", g_saved.on ? " with XL's warrior" : "");
+    if (dw3::XlInstalled()) LOGI("xl warrior: interim save%s", g_saved.on ? " with XL's warrior" : "");
+    dw3::GuardGainsSaved();
+    dw3::FourViewsKosSaved();
+    dw3::GuardMapSaved();
+    dw3::JoinSaved();
+    if (!dw3::XlInstalled()) return;
     dw3::xlbg::InterimSave();   // XL's units' deployed counts and experience to come (src/game/xl_bg_battle.cpp)
 }
 
 namespace {
 void WarriorContinue() {
     g_battle = false;
-    if (G<uint16_t>(kMode) != 7 || G<uint8_t>(kPlayers + 0x74) != 1) return;
+    if (dw3::JoinParty() || G<uint16_t>(kMode) != 7 || G<uint8_t>(kPlayers + 0x74) != 1) return;   // (player 3, who joined)
     uint8_t character = G<uint8_t>(kPlayers + 0x58), officer = G<uint8_t>(kPlayers + 0x75);
     bool ours = g_saved.on && officer == g_saved.officer && character == g_saved.character;
     // a save from before the record: a Warrior bodyguard the character's own record does not hold is XL's pick (the
@@ -731,7 +771,12 @@ void WarriorContinue() {
 // interim save by 0xBB0A0, before the battle loads): a Free Mode save made with XL's warrior turns warrior mode back on
 void Dw3XlWarriorContinue(X86Context& ctx, uint8_t* base) {
     (void)base;
+    dw3::FourViewsKosStart(ctx.edi == 0xFFFFFFFFu);
+    dw3::GuardMapStart(ctx.edi == 0xFFFFFFFFu);
+    dw3::JoinStart(ctx.edi == 0xFFFFFFFFu);
     if (ctx.edi != 0xFFFFFFFFu) return;
+    dw3::GuardGainsForget();   // they are in the interim save's records
+    if (!dw3::XlInstalled()) return;   // (the hook is there for the lines above)
     WarriorContinue();
     dw3::xlbg::InterimContinue();   // then XL's units' battle state (src/game/xl_bg_battle.cpp), the mode now known
 }
@@ -740,7 +785,7 @@ void Dw3XlWarriorContinue(X86Context& ctx, uint8_t* base) {
 namespace {
 constexpr uint32_t kHud = 0x542998, kHudSize = 0x25E0, kHudState = 0x25A0;   // per player; state +0x10 max, +0x14 cur
 constexpr uint32_t kLists = 0x456BC0, kBuffer = 0x5982A0;
-uint32_t g_cue[2] = {};   // the players'
+uint32_t g_cue[4] = {};   // the players', their warriors' (four_views.cpp draws those in the player's place)
 struct Light {
     bool tried = false;
     std::vector<uint8_t> file;
@@ -767,14 +812,16 @@ bool LightReady() {
 }  // namespace
 
 // [[hook]] at 0xB16DB in the HUD's update (0xB1610; ecx = player p's state 0x544F38 + p * 0x25E0, its frames-full
-// counter just counted): XL's cue counter (XL 0x1CF6F4), a player with the warrior
+// counter just counted): XL's cue counter (XL 0x1CF6F4), a player with the warrior; the warrior's own while the player's
+// gauge is full too
 void Dw3XlWarriorCue(X86Context& ctx, uint8_t* base) {
     (void)base;
     uint32_t st = ctx.ecx, p = (st - kHud - kHudState) / kHudSize;
     if (p > 1) return;
+    const bool guard = dw3::GuardBarsDrawn();
     const uint32_t w = g_active[p] ? Warrior(p) : 0;
-    bool on = w && WarriorCharged(p, w) && R32(st + 0x10) == R32(st + 0x14);
-    uint32_t& cue = g_cue[p];
+    bool on = w && WarriorCharged(p, w) && R32(st + 0x10) == R32(st + 0x14) && (!guard || FullMusou(Player(p)));
+    uint32_t& cue = g_cue[guard ? p + 2 : p];
     cue = on ? cue + 1 : 0;
 }
 
@@ -784,7 +831,7 @@ void Dw3XlWarriorCueColour(X86Context& ctx, uint8_t* base) {
     (void)base;
     uint32_t p = (ctx.ebp - kHud) / kHudSize;
     if (p > 1) return;
-    const uint32_t cue = g_cue[p];
+    const uint32_t cue = g_cue[dw3::GuardBarsDrawn() ? p + 2 : p];
     if (!cue) return;
     int m = int(R32(ctx.ebp + 0x25B8) % 12), t = m <= 6 ? m : 12 - m, c = int(cue);
     int pulse = -95 * t / 6, r, g = 0x78, b = 0x20;
@@ -877,6 +924,7 @@ void Dw3XlWarriorDeath(X86Context& ctx, uint8_t* base) {
     (void)base;
     uint32_t unit = R32(ctx.esp + 8);
     if (!WarriorBattle() || !unit || G<uint8_t>(unit + 0x248) != 0x48) return;   // player 1's only guard: the warrior
+    if (dw3::GuardNpc(0)) return;   // an NPC has no last words
     ctx.eax = 0;   // XL has none for Fu Xi and Nu Wa: the port gives them their unused lines
     LOGI("xl warrior: the warrior retreats");
 }
@@ -892,6 +940,7 @@ bool Dw3XlWarriorQuoteClip(X86Context& ctx, uint8_t* base) {
 }
 
 namespace dw3 { uint32_t DongBaiLastWords(uint32_t c); }
+namespace dw3 { uint32_t GuinaifenLastWords(uint32_t c); }
 // [[hook]] at 0xC48C4 in the message shown (0xC4890; esi = it): the warrior's quote plays its clip (on_true 0xC48CA),
 // where the Xbox plays none for an officer's
 bool Dw3XlWarriorQuotePlay(X86Context& ctx, uint8_t* base) {
@@ -913,6 +962,7 @@ void Dw3XlWarriorQuoteText(X86Context& ctx, uint8_t* base) {
     ctx.eax = buf;
     if (const uint32_t hers = dw3::LingQiLastWords(a3)) ctx.eax = hers;   // (src/game/lingqi.cpp: with her clip)
     if (const uint32_t hers = dw3::DongBaiLastWords(a3)) ctx.eax = hers;   // (src/game/dongbai.cpp: with her clip)
+    if (const uint32_t hers = dw3::GuinaifenLastWords(a3)) ctx.eax = hers;   // (src/game/guinaifen.cpp: with her clip)
 }
 
 // [[hook]] at 0xD61D7 in the message text (ids below 0x26; ebx = the id, edx = its format): in a warrior battle message

@@ -20,6 +20,9 @@
 
 namespace dw3 {
 bool& XlMode();
+bool& GuardPlayers();   // src/game/guard_players.cpp: three and four players on
+bool GuardRecordAt(int list, int players, int place, uint32_t& value);   // src/game/guard_records.cpp: by category - 3
+void GuardRecordsDraw(X86Context& ctx, int list, int players);
 const char* GermanFormat(const char* en);   // src/game/lang_german.cpp: the pack's line, else en
 }
 void XlRankEntry(int type, int place, uint32_t& holder, uint32_t& value);   // src/game/xl_challenge.cpp
@@ -66,7 +69,56 @@ void FitWidth(X86Context& ctx, uint32_t text, uint32_t at) {
     uint32_t len = uint32_t(std::strlen(static_cast<const char*>(::kernel::HostPtr(text))));
     if (len > ::kernel::G<uint32_t>(ctx.esp + at - 4)) ::kernel::W32(ctx.esp + at - 4, len);
 }
+
+// ---- the challenges' records of two to four players (guard_records.cpp): Up and Down on their pages ----
+int g_players = 1;         // whose: 1 the game's own
+bool g_faces = false;      // the page was made: its faces are due
+bool Together(int cat) {
+    if (!dw3::GuardPlayers()) g_players = 1;
+    return g_players > 1 && cat >= 3;
+}
+bool Turn(X86Context& ctx, int by) {
+    if (!dw3::GuardPlayers() || Cat() < 3) return false;
+    g_players = (g_players - 1 + by + 4) % 4 + 1;
+    const X86Context saved = ctx;
+    ::kernel::CallGuest(ctx, 0x19410, {1, 0x7F});
+    ctx = saved;
+    return true;
+}
 }  // namespace
+
+// [[hook]]s at 0x9F3CF, 0x9F478, Ranking: Down, Up, which move among the stages on the pages that have them (on_true 0x9F54B, the
+// next button)
+bool Dw3GuardRankPageDown(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    return Turn(ctx, 1);
+}
+bool Dw3GuardRankPageUp(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    return Turn(ctx, -1);
+}
+namespace dw3 {
+bool RankPageTurn(X86Context& ctx) { return Turn(ctx, 1); }   // menu_mouse.cpp: a click on the label
+}
+
+// [[hook]] at 0x9D536, Ranking: a row's holder (row esi) about to become his name's picture: none (on_true 0x9D58F, the next
+// row, its line in eax), the faces are drawn there
+bool Dw3GuardRankPageName(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    if (!Together(Cat())) return false;
+    ::kernel::W32(::kernel::G<uint32_t>(kOptState) + (ctx.esi + 0x16) * 8 + 0x26C4, 0);   // no letters in it
+    ctx.eax = ::kernel::G<uint32_t>(ctx.esp + 0xC);
+    g_faces = true;
+    return true;
+}
+
+// [[hook]] at 0x9BBC9, a frame of the Options drawn
+void Dw3GuardRankPageDraw(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    if (!g_faces) return;
+    g_faces = false;
+    if (Together(Cat())) dw3::GuardRecordsDraw(ctx, Cat() - 3, g_players);
+}
 
 // [[hook]] at 0x9F3C4, Ranking: left from the first category (ecx = 4, the last): XL's last with XL content
 void Dw3XlRankPageLeft(X86Context& ctx, uint8_t* base) {
@@ -93,8 +145,10 @@ void Dw3XlRankPageTitle(X86Context& ctx, uint8_t* base) {
 void Dw3XlRankPageLabel(X86Context& ctx, uint8_t* base) {
     (void)base;
     int t = XlType(Cat());
-    if (t < 0) return;
-    ctx.ecx = GuestText(4 + t, dw3::GermanFormat(kLabels[t]));
+    static const char* const kPlayers[3] = {"2 PLAYERS", "3 PLAYERS", "4 PLAYERS"};
+    const bool together = Together(Cat());
+    if (t < 0 && !together) return;
+    ctx.ecx = GuestText(4 + std::max(t, 0), dw3::GermanFormat(together ? kPlayers[g_players - 2] : kLabels[t]));
     FitWidth(ctx, ctx.ecx, 12);   // pushed so far: y, x, 0xC, the glyph width
 }
 
@@ -121,6 +175,12 @@ bool Dw3XlRankPageHolder(X86Context& ctx, uint8_t* base) {
 // [[hook]] at 0x9D5E8, Ranking: a row's value (cat eax, row edi; on_true 0x9D5F5 with the value in eax)
 bool Dw3XlRankPageValue(X86Context& ctx, uint8_t* base) {
     (void)base;
+    if (Together(int(ctx.eax))) {
+        uint32_t v = 0;
+        dw3::GuardRecordAt(int(ctx.eax) - 3, g_players, int(ctx.edi), v);
+        ctx.eax = v;
+        return true;
+    }
     int t = XlType(int(ctx.eax));
     if (t < 0) return false;
     uint32_t holder, value;
@@ -134,10 +194,13 @@ bool Dw3XlRankPageValue(X86Context& ctx, uint8_t* base) {
 bool Dw3XlRankPageFormat(X86Context& ctx, uint8_t* base) {
     (void)base;
     int t = XlType(int(ctx.ecx));
-    if (t < 0) return false;
+    const bool together = Together(int(ctx.ecx));   // (the row in edi)
+    if (t < 0 && !together) return false;
     int v = int(ctx.eax);
     char s[32];
-    if (t == 0) {
+    if (together && !v) {
+        std::snprintf(s, sizeof s, "      --");
+    } else if (t == 0 || (together && ctx.ecx == 4)) {
         int sec = v / 60, cs = (v % 60) * 100 / 60;
         std::snprintf(s, sizeof s, "%2d'%02d\"%02d", sec / 60, sec % 60, cs);
     } else {

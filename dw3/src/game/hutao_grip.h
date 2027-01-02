@@ -71,6 +71,7 @@ constexpr V kClosed[6] = {{-0.65, 0.55, -0.58}, {0, 0, -0.54}, {0, 0, -0.97}, {0
 struct Fit {
     V his_left[kArm], his_right[kArm], shaft, closed[6];
     double wide, deep;
+    double turn = 0.6;   // as far as the wrist goes to lie in line with the shaft
 };
 constexpr Fit kHuTao = {{kHisLeft[0], kHisLeft[1], kHisLeft[2], kHisLeft[3], kHisLeft[4], kHisLeft[5], kHisLeft[6], kHisLeft[7], kHisLeft[8]},
                         {kHisRight[0], kHisRight[1], kHisRight[2], kHisRight[3], kHisRight[4], kHisRight[5], kHisRight[6], kHisRight[7], kHisRight[8]},
@@ -82,6 +83,13 @@ constexpr Fit kRaiden = {{{31.163, 4.123, 0}, {}, {26.873, 0, 0}, {}, {27.005, 0
                          {{31.163, 4.123, 0}, {}, {26.873, 0, 0}, {}, {27.005, 0, 0}, {26.641, 0, 0}, {}, {kGuanYuHand, 0, 0}, {}},
                          {5.33, 0, 3.05},
                          {{-2.409, 0.624, -0.546}, {0, 0, 0.1}, {0, 0, -1.204}, {0, 0, -0.855}, {0, 0, -0.964}, {0, 0, -0.607}}, 14, 16};
+
+// Ma Chao's costume: his rig's offsets, her fist fitted to her staff (tools\mods\starrail\grip_fit.py)
+constexpr double kMaChaoHand = 9.342;
+constexpr Fit kGuinaifen = {{{32.115, 0.86, 0}, {}, {20.28, -0.137, 0}, {}, {30.046, 0, 0}, {22.849, 0, 0.637}, {}, {kMaChaoHand, 0, 0}, {}},
+                            {{32.092, 0.825, 0}, {}, {20.28, 0, 0}, {}, {30.003, 0, 0}, {22.882, 0, -0.667}, {}, {kMaChaoHand, 0, 0}, {}},
+                            {4.368, 0, 3.325},
+                            {{-1.38, 0.742, -0.254}, {0, 0, 0.1}, {0, 0, -1.413}, {0, 0, -0.649}, {0, 0, -1.022}, {0, 0, -0.688}}, 13, 12, 0.8};
 
 struct Arm {
     M l[kAll];   // local matrices; l[8].t the motion's
@@ -102,7 +110,7 @@ inline void Hold(Arm& a, double side, V S, V D, V fist, double by, const Fit& fi
     const V across = w[6].r[1];
     const V line = Dot(across, D) < 0 ? D * -1 : D;
     const double open = Angle(across, line), fits = 1 - Smooth(open, 1.15, 1.45);   // 66 .. 83 degrees: it lies along the hand
-    const M hand = Mul(Axes(w[6]), Between(across, line, by * fits, 0.6));
+    const M hand = Mul(Axes(w[6]), Between(across, line, by * fits, fit.turn));
     const double close = by * fits;
     const V middle = {fit.shaft.x, fit.shaft.y, fit.shaft.z * side};
     const V P = Turn(middle, hand) * fits + (fist - H) * (1 - fits);

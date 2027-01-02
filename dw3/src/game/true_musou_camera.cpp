@@ -46,7 +46,7 @@ struct Shot {
     Head head;
     float angle = 0, far = 170;
     V now;                   // the eye this frame
-} g_shot[2];                 // the players'
+} g_shot[4];                 // the players', their bodyguards' (guard_musou.cpp)
 
 V Get(uint32_t a) { return {G<float>(a), G<float>(a + 4), G<float>(a + 8)}; }
 void Put(uint32_t a, V v) { G<float>(a) = v.x, G<float>(a + 4) = v.y, G<float>(a + 8) = v.z; }
@@ -109,13 +109,15 @@ bool Choose(X86Context& ctx, int player, uint32_t cam, Shot& s, uint32_t whose) 
 
 namespace dw3 {
 bool& TrueMusouCamera() { return g_on; }
+int GuardFollowed();   // four_views.cpp
+bool GuardDrawn();     // ... a bodyguard's view is being drawn
 bool JointWaits(uint32_t unit);   // xl_warrior.cpp
-// the close-up of `unit` (`actor` its model) with player p's camera; false: the game's move
-bool TrueMusouShot(uint32_t p, uint32_t actor, uint32_t unit) {
-    Shot& s = g_shot[p];
+// the close-up of `unit` (`actor` its model) with player p's camera, or its bodyguard's put there; false: the game's move
+bool TrueMusouShot(uint32_t p, bool guard, uint32_t actor, uint32_t unit) {
+    Shot& s = g_shot[p + (guard ? 2 : 0)];
     s = {};
     const uint32_t cam = kCameras + kCameraSize * p;
-    if (!g_on || JointWaits(unit) || R32(cam + 0xB0)) return false;
+    if (!g_on || (!guard && JointWaits(unit)) || R32(cam + 0xB0)) return false;
     s.on = true, s.actor = actor, s.unit = unit;
     s.eye = s.now = Get(cam + 0x30), s.target = Get(cam + 0x40);
     W32(cam + 0xB0, kFrames + 1);
@@ -128,7 +130,7 @@ bool TrueMusouShot(uint32_t p, uint32_t actor, uint32_t unit) {
 // 0x8B5F5, the call done
 bool Dw3TrueMusouStart(X86Context& ctx, uint8_t* base) {
     (void)base;
-    return ctx.edi < 2 && dw3::TrueMusouShot(ctx.edi, ctx.esi, ctx.ebx);
+    return ctx.edi < 2 && dw3::TrueMusouShot(ctx.edi, false, ctx.esi, ctx.ebx);
 }
 
 // [[hook]] at 0xE3D25 in 0xE3C70 (esi the camera), its eye and target set, the angles not yet
@@ -136,7 +138,8 @@ void Dw3TrueMusouCamera(X86Context& ctx, uint8_t* base) {
     (void)base;
     const uint32_t cam = ctx.esi, i = (cam - kCameras) / kCameraSize;
     if (cam < kCameras || i > 1) return;
-    Shot& s = g_shot[i];
+    const bool guard = dw3::GuardFollowed() >= 0;   // player i's bodyguard's camera, in its place
+    Shot& s = g_shot[i + (guard ? 2 : 0)];
     if (!s.on) return;
     const int n = kFrames + 1 - int(R32(cam + 0xB0));
     // another camera move, or this one is over
@@ -145,8 +148,8 @@ void Dw3TrueMusouCamera(X86Context& ctx, uint8_t* base) {
         return;
     }
     if (!s.chosen && n >= kSettle) {
-        if (!Choose(ctx, int(i), cam, s, i + 1)) {   // the game's own turn (0xE1EA0)
-            LOGI("true musou: no room for player %u's close-up, the game's camera", i + 1);
+        if (!Choose(ctx, int(i), cam, s, i + (guard ? 3 : 1))) {   // the game's own turn (0xE1EA0)
+            LOGI("true musou: no room for player %u's close-up, the game's camera", i + (guard ? 3 : 1));
             s.on = false;
             Put(cam + 0x30, s.eye);
             G<float>(cam + 0x34) = G<float>(cam + 0x74) - 80, G<float>(cam + 0xB4) = 500, G<float>(cam + 0xB8) = 0.0837758f;
@@ -175,7 +178,7 @@ void Dw3TrueMusouCamera(X86Context& ctx, uint8_t* base) {
 bool Dw3TrueMusouHide(X86Context& ctx, uint8_t* base) {
     (void)base;
     if (ctx.ebx > 1) return false;
-    const Shot& s = g_shot[ctx.ebx];
+    const Shot& s = g_shot[ctx.ebx + (dw3::GuardDrawn() ? 2 : 0)];
     if (!s.on || !s.chosen) return false;
     if (!R32(kCameras + kCameraSize * ctx.ebx + 0xB0) || !(R32(kState) & (0x800u << ctx.ebx))) return false;
     const uint32_t unit = R32(ctx.esi - 0xD2 + kActorUnit);

@@ -127,4 +127,9 @@ bool KeepPicture(OwnPicture which, uint32_t index, const std::vector<uint8_t>& t
     tex0[1] = rh >> 2 | 1u << 2 | (kPalettePlace + n) << 5 | 2u << 29;
     return true;
 }
+
+uint32_t PictureData(OwnPicture which) {
+    const Kept& k = g_kept[uint32_t(which)];
+    return k.block ? mem::VirtualFromPhysical(k.block & 0x7FFFFFFF) : 0;
+}
 }  // namespace dw3

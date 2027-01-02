@@ -14,6 +14,8 @@ the content of **Xtreme Legends** ported over from the PS2. It runs as a normal 
 - **Modern display:** any resolution, true 16:9 with menus and HUD laid out for it, high refresh rates, and
   rendering at up to 200% of your screen's resolution.
 - **Better visuals:** dynamic shadows, sharp text, texture filtering and support for texture packs.
+- **Up to four players on one PC:** co-op in Free, Musou and Challenge Mode, and Versus Mode as teams or free-for-all, with a
+  screen for each player.
 - **Play your way:** Xbox, PlayStation and Switch controllers, or keyboard and mouse with your own key bindings.
   Button prompts can match what you use. The right stick turns the camera.
 - **Built-in mods:** gameplay changes, fixes, battle music and CPU officer costumes, all switchable in the game.

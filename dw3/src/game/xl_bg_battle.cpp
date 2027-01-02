@@ -104,8 +104,8 @@ struct Squad {               // SyncSquad's, from the character confirm to the b
 };
 Squad g_squad[2];
 
-// XL's bodyguards take this player's battle: XL on, the player in, not the Xbox's own challenge modes, and in XL's
-// challenges only with the debug kit (they have none: Dw3XlChallengeGuards)
+// XL's bodyguards take this player's battle: XL on, the player in, not the Xbox's own challenge modes nor XL's
+// challenges (they have none: Dw3XlChallengeGuards)
 bool XlBgUnit(int p) {
     if (!On() || p < 0 || p > 1 || !G<uint8_t>(P(p) + 0x64)) return false;
     bool challenge = XlChallengeStage() >= 0;

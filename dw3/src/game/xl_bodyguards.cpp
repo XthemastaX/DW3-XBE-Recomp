@@ -7,6 +7,7 @@
 
 namespace dw3 {
 bool& XlMode();
+bool JoinParty();   // guard_join.cpp
 uint32_t g_bg_system = 0;   // xl_bodyguards: 0 follow XL content, 1 always XL's, 2 always the Xbox's
 uint32_t& XlBgSystem() { return g_bg_system; }
 }
@@ -90,7 +91,8 @@ uint8_t* Player(int p) {
     return g_player[p & 1];
 }
 
-bool System() { return dw3::g_bg_system == 1 || (dw3::g_bg_system == 0 && dw3::XlMode()); }
+// (players 3 and 4 who joined at the character select are the Xbox's Warriors: guard_join.cpp)
+bool System() { return (dw3::g_bg_system == 1 || (dw3::g_bg_system == 0 && dw3::XlMode())) && !dw3::JoinParty(); }
 bool g_warrior_mode = false;
 void SetWarriorMode(bool on) { g_warrior_mode = on; }
 bool WarriorMode() { return g_warrior_mode && System(); }

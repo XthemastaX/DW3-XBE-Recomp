@@ -19,6 +19,8 @@ the content of **Xtreme Legends** ported over from the PS2. It runs as a normal 
 - **Modern display:** any resolution, true 16:9 with menus and HUD laid out for it, high refresh rates, and
   rendering at up to 200% of your screen's resolution.
 - **Better visuals:** dynamic shadows, sharp text, texture filtering and support for texture packs.
+- **Up to four players on one PC:** co-op in Free, Musou and Challenge Mode, and Versus Mode as teams or free-for-all, with a
+  screen for each player.
 - **Play your way:** Xbox, PlayStation and Switch controllers, or keyboard and mouse with your own key bindings.
   Button prompts can match what you use. The right stick turns the camera.
 - **Built-in mods:** gameplay changes, fixes, battle music and CPU officer costumes, all switchable in the game.
@@ -49,7 +51,7 @@ refused, and the setup names what it found.
 
 ## Installation
 
-1. Download `DW3_PC_Port.zip` from the [latest release](https://github.com/XthemastaX/DW3-XBE-Recomp/releases/latest) (not "Source code") and extract it whole into a folder of its own. Any drive and folder name works, for example `D:\Games\DW3`
+1. Download `DW3_PC_Port-v1.1.0-Windows-x64.zip` from the [latest release](https://github.com/XthemastaX/DW3-XBE-Recomp/releases/latest) (not "Source code") and extract it whole into a folder of its own. Any drive and folder name works, for example `D:\Games\DW3`
    (about 10 GB free space needed during setup). Keep the path short and in English letters, and outside Program Files
    and OneDrive. You can move or rename the folder later.
 2. Run `Setup.bat`. In its window, pick your Xbox image and, for Xtreme Legends, your XL image, then **Install**.

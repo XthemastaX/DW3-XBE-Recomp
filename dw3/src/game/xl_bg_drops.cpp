@@ -401,12 +401,14 @@ void Dw3XlBgDropsClear(X86Context& ctx, uint8_t* base) {
     g.item_mask = 0;
 }
 
+namespace dw3 { void GuardPicks(uint32_t control, uint32_t code); }   // (guard_players.cpp)
 namespace dw3 { int DropPicker() { return g.picker; } }   // (src/game/hutao.cpp)
 
 // [[hook]] at 0x7A243, a drop reached by a player (0x7A1D0: control record edi, its player at + 0): the picker
 void Dw3XlBgPicker(X86Context& ctx, uint8_t* base) {
     (void)base;
     g.picker = int(R32(ctx.edi) & 1);
+    dw3::GuardPicks(ctx.edi, ctx.edx & 0xFFFF);
 }
 
 // [[hook]] at 0x797C7, a random item box (0x797A0) about to pick its item (0xC7B10; [esp] row, [esp + 8] the entry):

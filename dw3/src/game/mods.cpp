@@ -3,6 +3,7 @@
 // change takes effect at once unless its tooltip says otherwise. All are off by default except Gate Captain's battles.
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <span>
 
 #include "common/settings_ui.h"
@@ -18,7 +19,7 @@ namespace {
 bool g_musou_pause = false, g_mounted_pickup = false, g_minimap_officers = false, g_no_retreat = false,
      g_ai_walk = false, g_guard_formation = false, g_gates = false, g_six_secret = false, g_guardian = false,
      g_no_turnlock = false, g_no_deadlock = false, g_npc_true_musou = false, g_npc_fifth_hit = false,
-     g_empires_timing = false, g_horse_sixth = false, g_joint_finisher = true, g_guard_hp = true,
+     g_empires_timing = false, g_horse_sixth = false, g_joint_finisher = true,
      g_more_units = false, g_crowds = false;
 bool g_merit_done = false;   // Six Secret Teachings: this battle's merit tripled already
 
@@ -101,22 +102,22 @@ constexpr NpcChar kNpcChars[] = {
     {0x18F, "Amazoness 3"}, {0x190, "Amazoness 4"},
 };
 
-bool g_npc_on[2] = {}, g_npc_weapon = false, g_npc_voice = false, g_npc_clone = false;
-uint32_t g_clone_table[2] = {};  // this battle's clone command table per player, 0 none
+bool g_npc_on[4] = {}, g_npc_weapon = false, g_npc_voice = false, g_npc_clone = false;
+uint32_t g_clone_table[4] = {};  // this battle's clone command table per player (3 and 4 the Warrior bodyguards), 0 none
 bool OwnTable(uint32_t table) { return std::find(std::begin(g_clone_table), std::end(g_clone_table), table) != std::end(g_clone_table); }
-uint32_t g_npc_motion = 0, g_npc_char[2] = {0x2C, 0x2C};
+uint32_t g_npc_motion = 0, g_npc_char[4] = {0x2C, 0x2C, 0x2C, 0x2C};
 uint32_t g_draw_distance = 0;  // 0 the game's, 1 medium, 2 highest
 
 }  // namespace
 
 std::span<const NpcChar> NpcChars() { return kNpcChars; }
-bool& NpcOn(int player) { return g_npc_on[player & 1]; }
+bool& NpcOn(int player) { return g_npc_on[player & 3]; }
 bool& NpcWeapon() { return g_npc_weapon; }
 bool& NpcVoice() { return g_npc_voice; }
 bool& NpcClone() { return g_npc_clone; }
 uint32_t& NpcMotion() { return g_npc_motion; }
 uint32_t& DrawDistance() { return g_draw_distance; }
-uint32_t& NpcCharacter(int player) { return g_npc_char[player & 1]; }
+uint32_t& NpcCharacter(int player) { return g_npc_char[player & 3]; }
 bool& XlEscortFix();   // src/game/xl_escort.cpp
 bool& Ps2SoundRange();   // src/game/battle_sound.cpp
 bool& OffscreenSounds();
@@ -127,14 +128,22 @@ bool& Wo2NuWaDw5On();
 bool& Dw2LuBuOn();     // src/game/dw2_lubu.cpp
 bool& LingQiOn(int host);   // src/game/lingqi.cpp
 bool& DongBaiOn();     // src/game/dongbai.cpp
+bool& GuinaifenOn();   // src/game/guinaifen.cpp
 bool& ZiluanOn();      // src/game/ziluan.cpp
 bool& HuTaoOn();       // src/game/hutao.cpp
 bool& HuTaoMovesOn();
 bool& KafkaOn();       // src/game/kafka.cpp
 bool& RaidenOn();      // src/game/raiden.cpp
 bool& AnyWarrior();    // src/game/xl_warrior.cpp
+bool& FreeRetreat();   // src/game/free_retreat.cpp
 bool& TrueMusouCamera();   // src/game/true_musou_camera.cpp
 bool& WarriorJoint();
+bool& GuardPlayers();   // src/game/guard_players.cpp
+bool& ReviveMates();
+bool& GuardLevel();     // src/game/guard_level.cpp
+bool& KeyboardAlone();
+bool& FourViews();      // src/game/four_views.cpp
+bool& GuardVersus();    // src/game/guard_versus.cpp
 
 std::span<const Mod> Mods() {
     static const Mod kMods[] = {
@@ -148,6 +157,66 @@ std::span<const Mod> Mods() {
          "allows only officers who are in that battle. An officer already there then appears twice. Your own\n"
          "officer as bodyguard wears the other colour. Takes effect the next time you pick a bodyguard.",
          &AnyWarrior()},
+        {"mod_free_retreat", "Modes", "Free Mode: officers retreat instead of dying", "the PC port",
+         "Free Mode always shows a beaten officer's death scene. With this they retreat instead, with their\n"
+         "own retreat lines. They are out of the battle all the same. A few battles have scenes of their own\n"
+         "for certain officers, which stay as they are, and so does Musou Mode. Takes effect at once.",
+         &FreeRetreat()},
+        {"mod_guard_players", kMultiplayer, "Extra controllers play the bodyguards", "the PC port",
+         "Controllers that play no character steer your bodyguards, up to four people in all. One player: they\n"
+         "take your bodyguards in order. Two players: controller 3 has player 1's, controller 4 player 2's.\n"
+         "The camera stays the players', so stay near them. Left alone for 5 seconds, a bodyguard fights by\n"
+         "itself again. They ride horses, break pots and boxes and pick up items; weapons and items for after\n"
+         "the battle go to their player. If they are beaten and no other bodyguard is left, they come back\n"
+         "after 30 seconds at the nearest gate. An officer they defeat gets their officer-defeated line.\n"
+         "With three or four people, so do players 1 and 2: the battle is lost when everyone is down at once.\n"
+         "Unlike other bodyguards, they can defeat the enemy commander. Their Musou attacks stop the battle for\n"
+         "a moment, as players 1 and 2's do (\"No pause before a Musou attack\" switches it off for all).\n"
+         "Free Mode and Musou Mode: once player 2 has joined at the character select, Start on another\n"
+         "controller joins as player 3, then 4. After players 1 and 2 the select comes once more: 1P there is\n"
+         "player 3, 2P player 4. After loading a campaign they join with player 2, at the Preparation. The\n"
+         "bodyguards saved with your officers stay as they are.\n"
+         "Without joining: for two players with a Warrior bodyguard each, set Bodyguards to Xbox.",
+         &GuardPlayers()},
+        {"mod_revive", kMultiplayer, "... stand next to a fallen teammate to revive them", "the PC port",
+         "Two player battles with extra controllers: stay beside a beaten teammate for 2 seconds and they get up\n"
+         "there with half their life, safe from hits for a moment. Getting hit starts it over, walking away\n"
+         "ends it. Any person can revive any other; bodyguards that play by themselves don't. Someone revived\n"
+         "can't be again for a minute (the grey time over them). Coming back at a gate after 30 seconds\n"
+         "stays as it is, with full life. Off: only the gate.",
+         &ReviveMates()},
+        {"mod_guard_level", kMultiplayer, "... players 3 and 4 as strong as players 1 and 2, growth items for all", "the PC port",
+         "For officers nobody has built up yet: a Warrior bodyguard with a controller fights the battle with\n"
+         "life, Musou, attack and defense at least as high as the better of players 1 and 2 has them, and with\n"
+         "a weapon as good (their own, or a borrowed one up to the 3rd). Whoever is stronger stays stronger;\n"
+         "players 1 and 2 and the enemies don't change. Not saved.\n"
+         "Life, Musou, attack and defense items anyone picks up count for everyone, and are kept with each\n"
+         "one's officer after the battle. Takes effect from the next battle.",
+         &GuardLevel()},
+        {"mod_keyboard_alone", kMultiplayer, "... keyboard plays alone, controllers come after it", "the PC port",
+         "With the option above: the keyboard is controller 1 by itself, and the first gamepad is controller 2\n"
+         "instead of sharing controller 1 with it. For playing with one gamepad fewer.",
+         &KeyboardAlone()},
+        {"mod_four_views", kMultiplayer, "... with a screen for each: three or four people in a two player battle", "the PC port",
+         "With extra controllers playing the bodyguards: players 1 and 2 have the upper quarters of the screen,\n"
+         "their bodyguards the lower ones, each with its own camera (right stick), free to go anywhere. With\n"
+         "three people the map has the last quarter. 1P to 4P over the others' heads show who is where.",
+         &FourViews()},
+        {"mod_guard_versus", kMultiplayer, "... Versus Mode for three or four", "the PC port",
+         "With the first option above and three or four controllers: the main menu asks after Versus Mode.\n"
+         "Team Battle: players 1 and 3 fight players 2 and 4. A team has lost when both are down (or its\n"
+         "commander, on stages with one); nobody comes back.\n"
+         "Free-for-All: all four fight each other, the last one standing wins. With Troops, the troops and\n"
+         "officers of both sides go for all four players; No Troops takes them off. On Wu Territory Lu Bu\n"
+         "fights for whoever took the Imperial Seal last, against everyone else.\n"
+         "After players 1 and 2 the character select comes once more: 1P there is player 3, 2P player 4. With\n"
+         "three people the AI plays the fourth, player 2 picks who. Off: Versus Mode is for two.",
+         &GuardVersus()},
+        {"mod_no_player_deadlock", kMultiplayer, "No deadlocks between players", "the PC port",
+         "When two players' weapons lock in Versus Mode there is no button mashing: both are pushed\n"
+         "back and stagger as after a lost deadlock, and keep their Musou gauge. Deadlocks with CPU\n"
+         "officers stay as they are.",
+         &g_no_deadlock},
         {"mod_warrior_joint", "Gameplay", "Joint Musou with your Warrior bodyguard", "the PC port",
          "Your gauge pulses green when a joint Musou with your Warrior bodyguard is ready: use your Musou next\n"
          "to them. Normally that takes 100 K.O.s with one player. With this it is also ready, as in the\n"
@@ -155,6 +224,7 @@ std::span<const Mod> Mods() {
          "like you), once after you pick up an item that fills your Musou gauge, and for as long as an Imperial\n"
          "Seal lasts; both fill the Warrior's gauge too. With two players each has it with their own Warrior\n"
          "(set Bodyguards to Xbox), beside the one you do together: the nearer partner joins.\n"
+         "A Warrior played by a person has to press Musou too, and can start it.\n"
          "If they are too far away, down or in the air, you do your normal Musou. Best switched on before the\n"
          "battle.",
          &WarriorJoint()},
@@ -175,11 +245,6 @@ std::span<const Mod> Mods() {
          "You can turn while your attacks hit enemies, instead of being locked facing the nearest one.\n"
          "Affects everyone, CPU officers included, as the PS2 cheat.",
          &g_no_turnlock},
-        {"mod_no_player_deadlock", "Gameplay", "No deadlocks between players", "the PC port",
-         "When two players' weapons lock in Versus Mode there is no button mashing: both are pushed\n"
-         "back and stagger as after a lost deadlock, and keep their Musou gauge. Deadlocks with CPU\n"
-         "officers stay as they are.",
-         &g_no_deadlock},
         {"mod_npc_true_musou", "Gameplay", "True Musou finisher for generic officers", "Michael",
          "Generic officers and troops end their True Musou (at 50 life or less) with its own\n"
          "finisher, the one they use in a joint Musou, instead of the plain one, and the whole True\n"
@@ -213,11 +278,6 @@ std::span<const Mod> Mods() {
          "now it follows the spin, as the playable officers'. And all eight generic movesets' joint Musou\n"
          "gets the lightning element the playable officers' has. On by default.",
          &g_joint_finisher},
-        {"mod_guard_hp", "Fixes", "Guards and bodyguards start at full health", "Michael",
-         "Guard units and your bodyguards started a battle below full health: the game raised their maximum\n"
-         "life (a guard group's share, a bodyguard's life items) but not their current life. With this they\n"
-         "start full, as Michael's PS2 fix for XL. On by default; takes effect from the next battle.",
-         &g_guard_hp},
         {"mod_ps2_sound_range", "Fixes", "Distant battle sounds cut off as on the PS2", "the PC port",
          "The Xbox version plays every fight's sounds however far away it is; past a point they no longer\n"
          "get quieter. The PS2 version doesn't play what is further than 4000 from the camera, and with\n"
@@ -317,6 +377,13 @@ std::span<const Mod> Mods() {
          "retreat, death and meeting quotes (English, Japanese or Chinese, by the Vocals setting). She fights\n"
          "with his sword and his moves. Needs the Dong Bai add-on pack (mods\\dongbai beside the exe). Takes effect from the next character select / battle.",
          &DongBaiOn()},
+        {"mod_guinaifen", "Character models", "Ma Chao: Guinaifen's costume (Honkai: Star Rail)", "the PC port",
+         "A costume for Ma Chao on the character select (press left / right on him once): Guinaifen with her\n"
+         "Honkai: Star Rail model, face, key art, Game Over picture and name, her staff for all five of his\n"
+         "weapons, moves of her own and a firework bomb at the end of the True Musou, and her voice in battle\n"
+         "and in his quotes. Needs the Guinaifen add-on pack (mods\\guinaifen beside the exe). Takes effect from\n"
+         "the next character select / battle.",
+         &GuinaifenOn()},
         {"mod_ziluan", "Character models", "Cao Cao: Ziluan's costume (DW3 Remastered)", "the PC port",
          "A costume for Cao Cao on the character select (press left / right on him once): Ziluan's DW3-style\n"
          "outfit from Dynasty Warriors 3 Complete Edition Remastered, with his face, key art and (when the\n"
@@ -369,25 +436,6 @@ bool Dw3NoRetreat(X86Context& ctx, uint8_t* base) {
     return dw3::g_no_retreat;
 }
 
-// [[hook]] at 0x12EF8, a guard unit's setup past its life (3/4 of its group record's +8) stored as +0x230, +0x262
-// and +0x232 but not as the current life +0x22C (PS2 XL 0x1BD65C..0x1BD66C; Michael's fix there, v2, adds
-// sh v0, 0x21C(s3), XL's +0x21C = the Xbox's +0x22C): the current life as well
-void Dw3GuardFullHealth(X86Context& ctx, uint8_t* base) {
-    (void)base;
-    if (dw3::g_guard_hp) ::kernel::G<uint16_t>(ctx.esi + 0x22C) = ::kernel::G<uint16_t>(ctx.esi + 0x230);
-}
-
-// [[hook]] at 0x1365F, a player's bodyguard set up (esi = the unit), past 0xE7830's items: its life items raised the
-// maximum (+0x230: XL's BG items, src/game/xl_bg_battle.cpp's ApplyBg; the Xbox's own) and not the current life (+0x22C, the
-// bar's +0x22E), so the guards started below full: both at the maximum
-void Dw3GuardFullHealthBg(X86Context& ctx, uint8_t* base) {
-    (void)base;
-    if (!dw3::g_guard_hp) return;
-    uint16_t max = ::kernel::G<uint16_t>(ctx.esi + 0x230);
-    ::kernel::G<uint16_t>(ctx.esi + 0x22C) = max;
-    ::kernel::G<uint16_t>(ctx.esi + 0x22E) = max;
-}
-
 // [[hook]] at 0xDE013, a squad's guard move (eax = the squad, esi = the guard; dl = [[squad + 0x24] + 0x12], 0 for the
 // player's squads; PS2 XL 0x184D10): the players' guards take the CPU squads' way, to their formation slots
 void Dw3GuardFormation(X86Context& ctx, uint8_t* base) {
@@ -438,16 +486,18 @@ bool Dw3MinimapOfficers(X86Context& ctx, uint8_t* base) {
 
 namespace dw3 {
 bool JointWaits(uint32_t unit);   // xl_warrior.cpp
+bool MusouStops(uint32_t unit, uint32_t player);   // guard_musou.cpp
 bool& MusouPause() { return g_musou_pause; }
 }
 // [[hook]] at 0x8B5EF and 0x8B641, a player's Musou attack reaching its start frame (motion 0xAD, or 0xA9 / 0xCC after
 // its rumble; edi = the player; PS2 XL 0x15CEBC): no freeze flag 1 << (p + 11 / 13) for the scheduler (0x91020), nor
 // 0xAD's camera (0xE1EA0), as for a CPU officer (on_true 0x8B803, the join after it). The skipped part also starts the
 // joint Musou (0x8B646), whose cut-in needs the freeze: the pause stays when one is ready (JointWaits; ebx = the unit).
-// Only players 1 and 2 themselves have the pause
+// Nobody the AI plays has the pause, a player on autopilot neither (MusouStops; X, 27 Dec 2026)
 bool Dw3NoMusouPause(X86Context& ctx, uint8_t* base) {
     (void)base;
-    return (dw3::g_musou_pause || ctx.edi > 1) && !dw3::JointWaits(ctx.ebx);
+    const bool stops = dw3::MusouStops(ctx.ebx, ctx.edi);
+    return (dw3::g_musou_pause || !stops) && !dw3::JointWaits(ctx.ebx);
 }
 
 // AI walk (PS2 XL 0x29C9D2 / 0x29C9E9 / 0x29CA29, the button tables): a port's buttons give its unit's action word from
@@ -494,7 +544,13 @@ void Dw3AiWalkEnd(X86Context& ctx, uint8_t* base) {
 }
 
 namespace dw3 {
+uint32_t GuardNpc(uint32_t p);   // guard_npc.cpp: the NPC player p's Warrior bodyguard is, 0 none
+uint32_t GuardRow(uint32_t unit);
 namespace {
+bool GuardIsNpc(uint32_t unit) {
+    const uint32_t row = GuardRow(unit);
+    return row != ~0u && row >= 0x29;   // (below: the playable officers)
+}
 // a player unit (players at 0x5428B8 + p * 0x60, unit at + 0x24)
 // which player a unit is, or -1
 int PlayerOf(uint32_t unit) {
@@ -514,7 +570,7 @@ void Dw3NpcMotion(X86Context& ctx, uint8_t* base) {
     if (g_npc_motion != 1 && g_npc_motion != 2) return;
     uint32_t slot = ctx.esp + 0xC;
     int p = PlayerOf(ctx.esi);
-    if (::kernel::R32(slot) != 0x400000 || p < 0 || !g_npc_on[p]) return;
+    if (::kernel::R32(slot) != 0x400000 || !(p < 0 ? GuardIsNpc(ctx.esi) : g_npc_on[p])) return;
     ::kernel::W32(slot, g_npc_motion == 1 ? 0x200000u : 0x100000u);
 }
 
@@ -647,7 +703,9 @@ namespace {
 bool PlayersFighter(uint32_t unit) {
     for (uint32_t p = 0; p < 2; p++)
         if (unit == ::kernel::R32(0x411808 + 0x78 * p)) return true;
-    return false;
+    // Versus Mode has bodyguards only as players 3 and 4
+    return ::kernel::G<uint16_t>(0x411928) == 9 && ::kernel::G<uint8_t>(unit + 0x242) == 1 &&
+           uint8_t(::kernel::G<uint8_t>(unit + 0x248) - 0x48) < 2;
 }
 }  // namespace
 bool Dw3NoPlayerDeadlock(X86Context& ctx, uint8_t* base) {
@@ -855,16 +913,86 @@ int ModelIndex(uint8_t type) {
 }  // namespace
 }  // namespace dw3
 
+// With a costume's moves in the officer's files (Ma Chao's) the NPC keeps the officer's own (X, 1 Jan 2027): his
+// stock action table and attack records, read beside the costume's. The clips stay the costume's bank's, which has the stock
+// ones first and its own after them. (In a mirror match the type's first slot is the stock one anyway.) A costume with moves
+// for another officer of CloneFor's needs its own line in StockFile.
+namespace dw3 {
+bool GuinaifenStockFile(uint32_t file, uint32_t entry[3]);   // src/game/guinaifen.cpp
+uint32_t GuardBankOf(uint32_t slot);                         // src/game/guard_body.cpp
+namespace {
+constexpr uint32_t kModelRow = 0x21B140, kModelRowSize = 0x120, kFileEntries = 0x22F740, kStockSize = 0x2000, kStockAttacks = 0x1000;
+struct StockMoves {
+    uint8_t type = 0xFF;          // 0xFF: none
+    uint32_t at = 0, rows = 0;    // our memory: the action table, the attack records kStockAttacks on; rows still without clips
+} g_stock_moves[4];
+
+bool StockFile(uint32_t file, uint32_t entry[3]) { return GuinaifenStockFile(file, entry); }
+
+bool ReadStock(X86Context& ctx, const uint32_t entry[3], uint32_t to, uint32_t most) {
+    // straight from the archive, past the game's copies on Z:, which it keeps by file (the costume's now)
+    return entry[2] && entry[1] * 2048 >= entry[2] && entry[1] * 2048 <= most && ::kernel::CallGuest(ctx, 0x32050, {to, entry[1], entry[0]}) != 0;
+}
+// a battle about to load: the stock tables of model type `type`, if a costume's are in their place
+void StockMovesLoad(X86Context& ctx, uint8_t type) {
+    const uint32_t row = kModelRow + type * kModelRowSize, act = ::kernel::G<uint16_t>(row + 0xC), atk = ::kernel::G<uint16_t>(row + 0xE);
+    uint32_t a[3], k[3];
+    const bool acts = StockFile(act, a), attacks = StockFile(atk, k);
+    if (!acts && !attacks) return;
+    for (const StockMoves& s : g_stock_moves)
+        if (s.type == type) return;
+    for (StockMoves& s : g_stock_moves) {
+        if (s.type != 0xFF) continue;
+        if (!s.at) {
+            uint32_t at = 0, size = kStockSize;
+            if (mem::AllocateVirtual(at, size, mem::kMemReserve | mem::kMemCommit, 4 /* PAGE_READWRITE */) != 0 || !at) break;
+            s.at = at;
+        }
+        for (int i = 0; i < 3; i++) {   // one of the two still his own
+            if (!acts) a[i] = ::kernel::R32(kFileEntries + 16 * act + 4 * i);
+            if (!attacks) k[i] = ::kernel::R32(kFileEntries + 16 * atk + 4 * i);
+        }
+        if (!ReadStock(ctx, a, s.at, kStockAttacks) || !ReadStock(ctx, k, s.at + kStockAttacks, kStockSize - kStockAttacks)) break;
+        s.type = type, s.rows = a[2] / 16;
+        LOGI("mods: model type 0x%X has a costume's moves in this battle: the NPCs with his moveset get his own (files %u, %u)", type, act, atk);
+        return;
+    }
+    LOGW("mods: model type 0x%X's own moves not loaded, his NPCs have the costume's", type);
+}
+// ... for a unit, the model slot k: the action table's rows get their clips once, as the slot's own did (0x449FB)
+const StockMoves* StockMovesFor(X86Context& ctx, uint8_t type, uint32_t slot) {
+    for (StockMoves& s : g_stock_moves) {
+        if (s.type != type) continue;
+        if (s.rows) {
+            const uint32_t set = ::kernel::CallGuest(ctx, 0x45210, {::kernel::G<uint8_t>(0x23877C + type * 15u)});
+            const uint32_t bank = ::kernel::R32(0x3B0610 + set * 16 + 4), b = ::kernel::R32(slot + 0x10);
+            if (!bank) return nullptr;
+            ::kernel::CallGuest(ctx, 0x44330, {bank, s.at, s.rows, ::kernel::R32(slot + 0xC), b ? b : GuardBankOf(slot)});
+            s.rows = 0;
+        }
+        return &s;
+    }
+    return nullptr;
+}
+}  // namespace
+}  // namespace dw3
+
 // [[hook]] at 0x45F7F, a battle load about to load its models (0x44670 / 0x44960 with the list 0x3946F0): each NPC
 // player's clone added to the list, so its tables get built (skipped when the list is full)
 void Dw3NpcCloneLoad(X86Context& ctx, uint8_t* base) {
-    (void)ctx;
     (void)base;
     using namespace dw3;
     std::fill(std::begin(g_clone_table), std::end(g_clone_table), 0u);
+    for (StockMoves& s : g_stock_moves) s.type = 0xFF, s.rows = 0;
     if (!g_npc_clone) return;
-    for (uint32_t p = 0; p < 2; p++) {
-        uint32_t npc = NpcId(p);
+    const X86Context saved = ctx;
+    for (uint32_t p = 0; p < 4; p++) {
+        const uint32_t npc = p < 2 ? NpcId(p) : GuardNpc(p - 2);
+        if (const uint8_t type = npc ? CloneFor(npc) : 0xFF; type != 0xFF) StockMovesLoad(ctx, type);
+    }
+    ctx = saved;
+    for (uint32_t p = 0; p < 4; p++) {
+        uint32_t npc = p < 2 ? NpcId(p) : GuardNpc(p - 2);
         uint8_t type = npc ? CloneFor(npc) : 0xFF;
         if (type == 0xFF || ModelIndex(type) >= 0) continue;
         uint32_t n = 0;
@@ -880,7 +1008,7 @@ void Dw3NpcCloneLoad(X86Context& ctx, uint8_t* base) {
 
 namespace dw3 {
 namespace {
-void TakeClone(uint32_t p, uint32_t u, uint32_t npc) {
+void TakeClone(X86Context& ctx, uint32_t p, uint32_t u, uint32_t npc) {
     if (!npc || !u || !(::kernel::R32(u + 0x280) & 0x4000000)) return;
     if (::kernel::G<uint8_t>(u + 0x254) != ::kernel::G<uint8_t>(0x238778 + npc * 15 + 4)) return;  // not the NPC
     uint8_t type = CloneFor(npc);
@@ -888,13 +1016,34 @@ void TakeClone(uint32_t p, uint32_t u, uint32_t npc) {
     if (k < 0) return;
     uint32_t slot = 0x3AF770 + uint32_t(k) * 0x90, state = ::kernel::R32(slot + 0x14), cmd = ::kernel::R32(slot + 0x18);
     if (!state || !cmd) return;
+    const X86Context saved = ctx;
+    const StockMoves* const own = StockMovesFor(ctx, type, slot);
+    ctx = saved;
+    if (own) state = own->at, cmd = own->at + kStockAttacks;
     ::kernel::W32(u + 0x20, state);
     ::kernel::W32(u + 0x28, cmd);
     ::kernel::W32(u + 0x24, state + uint32_t(int32_t(::kernel::G<int16_t>(u + 0x3C)) * 16));
     g_clone_table[p] = cmd;
-    LOGI("mods: player %u plays as NPC 0x%X with model type 0x%X's moveset", p + 1, npc, type);
+    LOGI("mods: player %u plays as NPC 0x%X with model type 0x%X's moveset%s", p + 1, npc, type, own ? ", his own, not the costume's" : "");
 }
 }  // namespace
+// the model type whose moveset an NPC gets with a top weapon, 0xFF none (guard_body.cpp)
+uint32_t NpcCloneType(uint32_t npc) { return g_npc_clone ? CloneFor(npc) : 0xFF; }
+// the officer whose victory pose and camera an NPC has as player 3 or 4 (four_views.cpp): the one whose moves it may have, with
+// any weapon; the troops' like the officers' with their kind of weapon
+uint32_t NpcPoseType(uint32_t npc) {
+    if (const uint8_t type = CloneFor(npc); type != 0xFF) return type;
+    switch (::kernel::G<uint8_t>(0x238778 + npc * 15 + 4)) {
+        case 0x14: return 0x13;              // spear: Ma Chao
+        case 0x16: return 0x16;              // halberd: Zhang Liao
+        case 0x0E: case 0x0F: return 0x14;   // bow, crossbow: Huang Zhong
+        default: return 0x19;                // sword: Gan Ning
+    }
+}
+// player p's Warrior bodyguard likewise (guard_npc.cpp)
+void NpcGuardMoves(X86Context& ctx, uint32_t p, uint32_t unit, uint32_t npc) {
+    if (g_npc_clone) TakeClone(ctx, p + 2, unit, npc);
+}
 }  // namespace dw3
 
 // [[hook]] at 0x13158, a player squad leader set up (esi = the unit, edi = player * 0x78), its weapon's bits just put in
@@ -904,7 +1053,7 @@ void Dw3NpcCloneUnit(X86Context& ctx, uint8_t* base) {
     (void)base;
     using namespace dw3;
     if (!g_npc_clone || ctx.edi % 0x78 != 0 || ctx.edi / 0x78 > 1) return;
-    TakeClone(ctx.edi / 0x78, ctx.esi, NpcId(ctx.edi / 0x78));
+    TakeClone(ctx, ctx.edi / 0x78, ctx.esi, NpcId(ctx.edi / 0x78));
 }
 
 // Draw distance (Michael's PS2 cheats; notes\mods_work\draw_distance.md). Each view (P1 / P2's split-screen view, stride

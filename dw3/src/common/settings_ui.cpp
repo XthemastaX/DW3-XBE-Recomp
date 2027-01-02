@@ -24,6 +24,7 @@
 #include <toml++/toml.hpp>
 
 #include "app/app.h"
+#include "common/search_box.h"
 #include "core/input.h"
 #include "core/log.h"
 #include "game/battle_music.h"
@@ -33,6 +34,7 @@
 #include "gpu/backend.h"
 #include "gpu/simple_dirty.h"
 #include "settings_ui.h"
+#include "game/menu_mouse.h"
 
 namespace dw3 {
 
@@ -136,6 +138,7 @@ bool SettingsMessage(void* hwnd, uint32_t msg, uintptr_t wp, intptr_t lp, intptr
 }
 
 void SettingsPad(int port, input::Pad& pad) {
+    input::PadsAfterKeyboard(GuardPlayers() && KeyboardAlone());
     SoftResetCombo(port, (pad.buttons & (kBack | kStart)) == (kBack | kStart));
     if (SoftResetPad(port, pad)) {  // the soft reset holds the controllers: no new reset until all is let go
         g_reset_hold[size_t(port) & 3] = ResetHold{};
@@ -180,11 +183,15 @@ void ModsUi() {
     io.FontGlobalScale = std::max(1.0f, io.DisplaySize.y / 900.0f);
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     bool open = true;
+    static char typed[48] = "";   // the Mods page's search
+    static ImVec2 whole;           // ... and the window as it is without one: it stays as large while there is one
+    if (typed[0]) ImGui::SetNextWindowSizeConstraints(whole, ImVec2(FLT_MAX, FLT_MAX));
     if (!ImGui::Begin("Dynasty Warriors 3 - Mods", &open,
                       ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings)) {
         ImGui::End();
         return;
     }
+    if (ImGui::IsWindowAppearing()) typed[0] = 0;
     bool save = false;
     // two tabs: the gameplay mods, and the character model add-ons (group "Character models") on their own page
     auto model = [](const Mod& m) { return !std::strcmp(m.group, "Character models"); };
@@ -263,9 +270,46 @@ void ModsUi() {
         if (!open) g_mods_open = false;
         return;
     }
+    if (!typed[0]) whole = ImGui::GetWindowSize();
+    SearchBox("##search", "Search the mods", typed, ImGui::GetFontSize() * 20);
+    bool found = false;
+    auto section = [&](const char* title, const char* also) {   // a heading of its own, if the search finds it
+        if (!SearchHas(std::string(title) + " " + also, typed)) return false;
+        ImGui::SeparatorText(title);
+        return found = true;
+    };
     const char* group = nullptr;
+    auto autopilot = [&] {   // the last of the multiplayer section
+        const char* name = "Autopilot for players 1 and 2 (by the PC port)";
+        if (!SearchHas(std::string(name) + " AI " + kMultiplayer, typed)) return;
+        found = true;
+        if (!group || std::strcmp(group, kMultiplayer) != 0) ImGui::SeparatorText(group = kMultiplayer);
+        ImGui::TextUnformatted(name);
+        const char* tip = "The AI of the title screen's demo plays them: it marches to the nearest enemies and fights. For trying\n"
+                          "things out alone: don't expect it to easily complete a battle for you. Switch it at any time, in a\n"
+                          "battle too; the controller does nothing meanwhile but Start, the map and the camera (right stick).\n"
+                          "Players 3 and 4 have it by themselves when nobody touches their controller. Off again when the game\n"
+                          "is closed.";
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tip);
+        static const char* const kWho[4] = {"Off##ap", "Player 1##ap", "Player 2##ap", "Both##ap"};
+        for (int k = 0; k < 4; k++) {
+            if (k) ImGui::SameLine();
+            ImGui::RadioButton(kWho[k], &AutoPlayers(), k);
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tip);
+        }
+        ImGui::Checkbox("They can't be beaten on autopilot", &AutoUnbeaten());
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("As in the demo: a hit leaves them at least 1 life. Off, they can lose the battle\n"
+                              "(or be revived, with three or four people).");
+    };
+    bool multiplayer = false;
     for (const Mod& m : Mods()) {
-        if (model(m)) continue;
+        if (const bool now = !std::strcmp(m.group, kMultiplayer); now != multiplayer) {
+            if (multiplayer) autopilot();
+            multiplayer = now;
+        }
+        if (model(m) || !SearchHas(std::string(m.name) + " " + m.group + " " + m.author, typed)) continue;
+        found = true;
         if (!group || std::strcmp(group, m.group) != 0) ImGui::SeparatorText(group = m.group);
         char label[160];
         std::snprintf(label, sizeof(label), "%s (by %s)", m.name, m.author);
@@ -280,12 +324,9 @@ void ModsUi() {
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", m.tip);
     }
-    ImGui::SeparatorText("CPU officers' costumes (by the PC port)");
-    CpuCostumesButton();
-    ImGui::SeparatorText("Battle music (by the PC port)");
-    BattleMusicButton();
-    ImGui::SeparatorText("Bodyguards as strong as their player (by the PC port)");
-    {
+    if (section("CPU officers' costumes (by the PC port)", "outfits looks")) CpuCostumesButton();
+    if (section("Battle music (by the PC port)", "menu songs tracks")) BattleMusicButton();
+    if (section("Bodyguards as strong as their player (by the PC port)", "strength")) {
         int gs = int(std::min<uint32_t>(GuardStrength(), 2));
         const char* tip = "A bodyguard's hits are normally too weak to stagger officers. With this they get their weapon's\n"
                           "attack bonus, at least their player's attack and defense, full damage on officers and a player's\n"
@@ -293,14 +334,16 @@ void ModsUi() {
         if (ImGui::RadioButton("Off##gs", &gs, 0)) save = true;
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tip);
         ImGui::SameLine();
-        if (gs == 1) gs = 0;
+        if (ImGui::RadioButton("When a player controls them##gs", &gs, 1)) save = true;
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s\n\nOnly while an extra controller plays the bodyguard.", tip);
+        ImGui::SameLine();
         if (ImGui::RadioButton("Always##gs", &gs, 2)) save = true;
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s\n\nWarrior bodyguards have it when they fight by themselves too, which makes battles easier.", tip);
         GuardStrength() = uint32_t(gs);
     }
-    ImGui::SeparatorText("Draw distance (by Michael)");
-    {
+    if (section("Draw distance (by Michael)", "fog")) {
         int dd = int(std::min<uint32_t>(DrawDistance(), 2));
         const char* tip = "How far the battlefield is drawn before the fog. Medium: 11000 (fog from 10000). Highest:\n"
                           "20000 (fog from 19000), on every stage and in split screen. The game's own is\n"
@@ -322,13 +365,23 @@ void ModsUi() {
                                "few places. If you see that, use Medium or Game's.");
         DrawDistance() = uint32_t(dd);
     }
-    ImGui::SeparatorText("Play as NPCs (by Michael)");
+    const bool npcs = section("Play as NPCs (by Michael)", "characters officers troops weapon voice motion");
     std::span<const NpcChar> chars = NpcChars();
-    for (int p = 0; p < 2; p++) {
+    constexpr int kPeople = 4;
+    for (int p = 0; npcs && p < kPeople; p++) {
         char label[32];
         std::snprintf(label, sizeof(label), "Player %d as", p + 1);
+        const bool guard = p > 1, can = !guard || GuardPlayers();
+        if (!can) ImGui::BeginDisabled();
         if (ImGui::Checkbox(label, &NpcOn(p))) save = true;
-        if (ImGui::IsItemHovered())
+        if (guard && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Needs \"Extra controllers play the bodyguards\". Player %d's Warrior bodyguard is the character\n"
+                              "chosen beside it, any officer or troop the CPU uses: pick any Warrior on the Bodyguards page\n"
+                              "(Bodyguards: Xbox), or any officer on the Team Select, and this one takes his place, with his\n"
+                              "life, Musou, attack, defense and weapon. If that character is in the battle, this is a second\n"
+                              "one. Speaks the CPU's lines.\n"
+                              "Takes effect from the next battle.", p - 1);
+        if (!guard && ImGui::IsItemHovered())
             ImGui::SetTooltip("This player plays as the character chosen beside it, any officer or troop the CPU uses,\n"
                               "in place of the one picked on the character select. If that character is in the battle,\n"
                               "the player takes his place and role (e.g. Gongsun Zan at Hu Lao Gate). If both players\n"
@@ -343,51 +396,58 @@ void ModsUi() {
         std::snprintf(preview, sizeof(preview), "%s (%03X)", cur->name, cur->id);
         std::snprintf(combo, sizeof(combo), "##npc%d", p);
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 16);
-        if (ImGui::BeginCombo(combo, preview, ImGuiComboFlags_HeightLarge)) {
+        if (const char* part; SearchCombo(combo, preview, "Type a name", part)) {
+            bool any = false;
             for (const NpcChar& c : chars) {
                 char item[64];
-                std::snprintf(item, sizeof(item), "%s (%03X)##%u", c.name, c.id, c.id);
-                bool sel = &c == cur;
-                if (ImGui::Selectable(item, sel)) {
+                std::snprintf(item, sizeof(item), "%s (%03X)", c.name, c.id);
+                if (!SearchHas(item, part)) continue;
+                any = true;
+                ImGui::PushID(int(c.id));
+                if (SearchItem(item, &c == cur)) {
                     NpcCharacter(p) = c.id;
                     save = true;
                 }
-                if (sel) ImGui::SetItemDefaultFocus();
+                ImGui::PopID();
             }
-            ImGui::EndCombo();
+            SearchComboEnd(any);
         }
         if (!NpcOn(p)) ImGui::EndDisabled();
+        if (!can) ImGui::EndDisabled();
     }
-    bool any = NpcOn(0) || NpcOn(1);
-    if (!any) ImGui::BeginDisabled();
-    if (ImGui::Checkbox("NPC weapon", &NpcWeapon())) save = true;
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("The weapon the CPU gives that character, in place of the one picked in preparation. For the\n"
-                          "full 5-hit moveset, pick a level 2 weapon on the preparation screen; the weapon level still\n"
-                          "sets the moveset.");
-    if (ImGui::Checkbox("Top weapon: closest playable moveset", &NpcClone())) save = true;
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("With a top weapon (the ones giving 6 attacks), a generic officer uses the closest\n"
-                          "playable officer's version of its moveset: 6 attacks, C6 and his Musou. Spear: Ma Chao, or\n"
-                          "Jiang Wei with the Player variation; halberd: Zhang Liao / Lu Meng; sword: Huang Zhong /\n"
-                          "Gan Ning; ruler sword: Liu Bei, Yuan Shao (troop variation) / Sun Jian. Troops keep theirs.\n"
-                          "Takes effect from the next battle.");
-    if (ImGui::Checkbox("CPU voice", &NpcVoice())) save = true;
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("The character speaks the CPU officers' voice lines.");
-    int motion = int(std::min<uint32_t>(NpcMotion(), 2));
-    ImGui::TextUnformatted("Motion variation:");
-    ImGui::SameLine();
-    if (ImGui::RadioButton("Player", &motion, 0)) save = true;
-    ImGui::SameLine();
-    if (ImGui::RadioButton("CPU officer", &motion, 1)) save = true;
-    ImGui::SameLine();
-    if (ImGui::RadioButton("CPU troop", &motion, 2)) save = true;
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("NPC movesets have three variations with different attacks; the game picks one by the unit's\n"
-                          "rank. Player is what you get without the officer or troop code.");
-    NpcMotion() = uint32_t(motion);
-    if (!any) ImGui::EndDisabled();
+    if (npcs) {
+        bool any = NpcOn(0) || NpcOn(1) || (kPeople > 2 && (NpcOn(2) || NpcOn(3)));
+        if (!any) ImGui::BeginDisabled();
+        if (ImGui::Checkbox("NPC weapon", &NpcWeapon())) save = true;
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("The weapon the CPU gives that character, in place of the one picked in preparation. For the\n"
+                              "full 5-hit moveset, pick a level 2 weapon on the preparation screen; the weapon level still\n"
+                              "sets the moveset.");
+        if (ImGui::Checkbox("Top weapon: closest playable moveset", &NpcClone())) save = true;
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("With a top weapon (the ones giving 6 attacks), a generic officer uses the closest\n"
+                              "playable officer's version of its moveset: 6 attacks, C6 and his Musou. Spear: Ma Chao, or\n"
+                              "Jiang Wei with the Player variation; halberd: Zhang Liao / Lu Meng; sword: Huang Zhong /\n"
+                              "Gan Ning; ruler sword: Liu Bei, Yuan Shao (troop variation) / Sun Jian. Troops keep theirs.\n"
+                              "Takes effect from the next battle.");
+        if (ImGui::Checkbox("CPU voice", &NpcVoice())) save = true;
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("The character speaks the CPU officers' voice lines.");
+        int motion = int(std::min<uint32_t>(NpcMotion(), 2));
+        ImGui::TextUnformatted("Motion variation:");
+        ImGui::SameLine();
+        if (ImGui::RadioButton("Player", &motion, 0)) save = true;
+        ImGui::SameLine();
+        if (ImGui::RadioButton("CPU officer", &motion, 1)) save = true;
+        ImGui::SameLine();
+        if (ImGui::RadioButton("CPU troop", &motion, 2)) save = true;
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("NPC movesets have three variations with different attacks; the game picks one by the unit's\n"
+                              "rank. Player is what you get without the officer or troop code.");
+        NpcMotion() = uint32_t(motion);
+        if (!any) ImGui::EndDisabled();
+    }
+    if (!found) ImGui::TextDisabled("Nothing found on this page. Costumes and the mods you installed have pages of their own.");
     ImGui::EndTabItem();
     models_tab();
     data_tab();
@@ -403,7 +463,7 @@ void ModsUi() {
     if (!open) g_mods_open = false;
 }
 
-// The labels drawn over the game (the frame rate): Arial Bold, as the sharp text's
+// The labels drawn over the game (the frame rate, the marks and words of the split screens): Arial Bold, as the sharp text's
 // Arial (sharp_text.cpp), made at several sizes so that each is shown close to its own. The menus keep ImGui's own font,
 // and so do the labels without Windows' font.
 struct LabelSize {
@@ -451,6 +511,259 @@ void FpsUi(double game) {
     d->AddText(LabelFont(size), size, at, IM_COL32(255, 255, 255, 255), text);
 }
 
+constexpr ImU32 kPlayerColours[4] = {IM_COL32(0x60, 0xF0, 0x60, 255), IM_COL32(0xFF, 0xA0, 0x30, 255),
+                                     IM_COL32(0x50, 0xD0, 0xFF, 255), IM_COL32(0xFF, 0x70, 0xD8, 255)};
+
+// one or two screens: players 1 and 2 on autopilot, at the top of theirs, between the enemy's life bar and the map
+static void PilotUi(const ImVec2& all) {
+    const bool two = AutoTwo();
+    ImDrawList* d = ImGui::GetForegroundDrawList();
+    for (uint32_t p = 0; p < 2; p++) {
+        if (!AutoShown(p)) continue;
+        const float h = all.y, size = h * 0.029f, y = h * (two && p ? 0.515f : 0.015f), half = h * 0.105f, edge = std::max(1.0f, size / 16);
+        char text[32];
+        std::snprintf(text, sizeof(text), "%uP AUTOPILOT", p + 1);
+        d->AddRectFilled(ImVec2(all.x / 2 - half, y), ImVec2(all.x / 2 + half, y + h * 0.037f), IM_COL32(0, 0, 0, 130), h * 0.008f);
+        const ImVec2 at(all.x / 2 - LabelFont(size)->CalcTextSizeA(size, FLT_MAX, 0, text).x / 2, y + h * 0.003f);
+        for (int c = 0; c < 4; c++)
+            d->AddText(LabelFont(size), size, ImVec2(at.x + (c & 1 ? edge : -edge), at.y + (c & 2 ? edge : -edge)), IM_COL32(0, 0, 0, 220), text);
+        d->AddText(LabelFont(size), size, at, kPlayerColours[p], text);
+    }
+}
+
+// three or four screens, or the two of a challenge: a beaten character's says when it is back, and who is getting it up; one the
+// AI plays, as nobody touches its controller, says so over the life bar
+void BackUi() {
+    const ImVec2 all = ImGui::GetIO().DisplaySize;
+    const bool four = FourScreens();
+    if (!four) PilotUi(all);
+    const float w = std::min(all.x, all.y * (BattleWide() ? 16.0f / 9 : 4.0f / 3)), h = all.y;
+    ImDrawList* d = ImGui::GetForegroundDrawList();
+    for (int k = 0; k < (four ? 4 : 2); k++) {
+        const int seconds = four ? ScreenBack(uint32_t(k)) : ChallengeBack(uint32_t(k));
+        const int person = four ? ScreenPlayer(uint32_t(k)) : k;
+        const bool low = (four ? k & 2 : k) != 0;
+        const bool pilot = !seconds && four && ScreenPlayer(uint32_t(k)) < 2 && AutoShown(uint32_t(ScreenPlayer(uint32_t(k))));
+        const bool alone = !seconds && (pilot || ScreenAuto(uint32_t(k)));
+        if (!seconds && !alone) continue;
+        const float x = four ? all.x / 2 + (k & 1 ? w : -w) / 4 : all.x / 2;
+        const auto line = [&](const char* text, float size, float y, ImU32 colour) {
+            const float edge = std::max(1.0f, size / 16);
+            const ImVec2 at(x - LabelFont(size)->CalcTextSizeA(size, FLT_MAX, 0, text).x / 2, y);
+            for (int c = 0; c < 4; c++)
+                d->AddText(LabelFont(size), size, ImVec2(at.x + (c & 1 ? edge : -edge), at.y + (c & 2 ? edge : -edge)), IM_COL32(0, 0, 0, 220), text);
+            d->AddText(LabelFont(size), size, at, colour, text);
+        };
+        char text[32];
+        if (alone) {
+            const int who = ScreenPlayer(uint32_t(k)) & 3;
+            const float half = h * 0.105f, y = h * (k & 2 ? 0.838f : 0.338f);
+            d->AddRectFilled(ImVec2(x - half, y), ImVec2(x + half, y + h * 0.060f), IM_COL32(0, 0, 0, 130), h * 0.008f);
+            std::snprintf(text, sizeof(text), "%dP AUTOPILOT", who + 1);
+            line(text, h * 0.029f, y + h * 0.003f, kPlayerColours[who]);
+            line(pilot ? "F2: Autopilot" : "Move to take over", h * 0.020f, y + h * 0.034f, IM_COL32(255, 255, 255, 255));
+            continue;
+        }
+        if (GuardFree()) std::snprintf(text, sizeof(text), "The others fight on");
+        else if (GuardTeams()) std::snprintf(text, sizeof(text), "Your partner fights on");
+        else std::snprintf(text, sizeof(text), "Back in %d", seconds);
+        const float top = h * (low ? 0.70f : 0.20f);
+        line("Defeated", h * 0.045f, top, IM_COL32(255, 90, 70, 255));
+        int cool, by;
+        float part;
+        if (ReviveState(uint32_t(person), cool, part, by) != 3) {
+            line(text, h * 0.032f, top + h * 0.055f, IM_COL32(255, 255, 255, 255));
+            continue;
+        }
+        std::snprintf(text, sizeof(text), "%dP is reviving you", by + 1);
+        line(text, h * 0.032f, top + h * 0.055f, IM_COL32(255, 255, 255, 255));
+        const float half = h * 0.11f, y = top + h * 0.100f, tall = h * 0.014f, edge = std::max(1.0f, h * 0.002f);
+        d->AddRectFilled(ImVec2(x - half - edge, y - edge), ImVec2(x + half + edge, y + tall + edge), IM_COL32(0, 0, 0, 220));
+        d->AddRectFilled(ImVec2(x - half, y), ImVec2(x + half, y + tall), IM_COL32(70, 70, 70, 255));
+        d->AddRectFilled(ImVec2(x - half, y), ImVec2(x - half + 2 * half * part, y + tall), kPlayerColours[by & 3]);
+    }
+}
+
+// three or four screens: who is where, in the colours of the map's arrows (four_views.cpp). One that lies there: grey with the
+// seconds until it can be got up, blinking when it can, a ring filling around it while someone does
+static void MarksUi() {
+    constexpr ImU32 kBlack = IM_COL32(0, 0, 0, 230), kWhite = IM_COL32(250, 250, 250, 255);
+    const ImVec2 all = ImGui::GetIO().DisplaySize;
+    const float w = std::min(all.x, all.y * (BattleWide() ? 16.0f / 9 : 4.0f / 3)), h = std::min(all.y, w * (BattleWide() ? 9.0f / 16 : 3.0f / 4));
+    const float left = (all.x - w) / 2, top = (all.y - h) / 2, size = h * 0.030f, a = h * 0.013f;
+    ImDrawList* d = ImGui::GetForegroundDrawList();
+    for (uint32_t k = 0; k < 4; k++) {
+        const ImVec2 q(left + (k & 1 ? w / 2 : 0), top + (k & 2 ? h / 2 : 0));
+        d->PushClipRect(q, ImVec2(q.x + w / 2, q.y + h / 2));
+        for (uint32_t i = 0; i < 4; i++) {
+            float x, y;
+            int way;
+            if (!PlayerMark(k, i, x, y, way)) continue;
+            const ImVec2 p(q.x + x * w / 2, q.y + y * h / 2);   // the arrow's tip
+            static const float kDir[4][2] = {{0, 1}, {-1, 0}, {1, 0}, {0, -1}};
+            const float dx = kDir[way][0], dy = kDir[way][1];
+            const auto arrow = [&](float grow, ImU32 colour) {
+                const float l = a * 1.25f + grow * 1.6f, s = a * 1.25f + grow * 1.6f, t = grow * 1.6f;
+                d->AddTriangleFilled(ImVec2(p.x + dx * t, p.y + dy * t), ImVec2(p.x - dx * l - dy * s, p.y - dy * l + dx * s),
+                                     ImVec2(p.x - dx * l + dy * s, p.y - dy * l - dx * s), colour);
+            };
+            const float edge = std::max(1.0f, size / 13);
+            arrow(edge, kBlack), arrow(0, kWhite);
+            int cool, by;
+            float part;
+            const int lies = ReviveState(i, cool, part, by);
+            const bool dim = lies == 2 && std::fmod(ImGui::GetTime(), 0.8) > 0.5;
+            const ImU32 colour = lies == 1 ? IM_COL32(170, 170, 170, 255) : dim ? IM_COL32(110, 110, 110, 255) : kPlayerColours[i];
+            char text[16];
+            if (lies == 1) std::snprintf(text, sizeof(text), "%uP %d:%02d", i + 1, cool / 60, cool % 60);
+            else std::snprintf(text, sizeof(text), "%uP", i + 1);
+            const ImVec2 box = LabelFont(size)->CalcTextSizeA(size, FLT_MAX, 0, text);
+            const float ring = size * 0.95f;
+            const float back = a * 1.4f + (lies >= 2 ? ring + edge * 2 : (dy ? box.y : box.x) / 2);
+            const ImVec2 at(p.x - dx * back - box.x / 2, p.y - dy * back - box.y / 2);
+            for (int cx = -1; cx <= 1; cx++)
+                for (int cy = -1; cy <= 1; cy++)
+                    if (cx || cy) d->AddText(LabelFont(size), size, ImVec2(at.x + cx * edge, at.y + cy * edge), kBlack, text);
+            d->AddText(LabelFont(size), size, at, colour, text);
+            d->AddText(LabelFont(size), size, ImVec2(at.x + edge / 2, at.y), colour, text);   // bolder
+            if (lies != 3) continue;
+            const ImVec2 middle(p.x - dx * back, p.y - dy * back);
+            const float thick = std::max(2.0f, size * 0.18f), from = -1.5707963f;
+            d->AddCircle(middle, ring, kBlack, 48, thick + edge * 2);
+            d->AddCircle(middle, ring, IM_COL32(90, 90, 90, 255), 48, thick);
+            d->PathArcTo(middle, ring, from, from + 6.2831853f * part, 48);
+            d->PathStroke(colour, 0, thick);
+        }
+        d->PopClipRect();
+    }
+}
+
+// a line on the character select or the results, `y` of its 448 lines down, `x` of 640 across
+static void SelectLine(const char* text, float size, float y, ImU32 colour, float x = 30) {
+    const ImVec2 all = ImGui::GetIO().DisplaySize;
+    const float h = std::min(all.y, all.x * 3 / 4), unit = h / 448, left = (all.x - h * 4 / 3) / 2;
+    // the places were chosen beside the console's 448 lines with the bar below: with the menus over the whole height
+    // they go down, and out from the middle, as the pictures there do
+    const float menu = MenuLine(1);
+    y /= menu, x = 298.7f + (x - 298.7f) * MenuWide();   // (the picture's middle in these units: 320 * 448 / 480)
+    ImDrawList* d = ImGui::GetForegroundDrawList();
+    const float edge = std::max(1.0f, size * unit / 16);
+    const ImVec2 at(left + x * unit, (all.y - h) / 2 + y * unit);
+    for (int c = 0; c < 4; c++)
+        d->AddText(LabelFont(size * unit), size * unit, ImVec2(at.x + (c & 1 ? edge : -edge), at.y + (c & 2 ? edge : -edge)), IM_COL32(0, 0, 0, 220), text);
+    d->AddText(LabelFont(size * unit), size * unit, at, colour, text);
+}
+
+// a challenge's character select: players 3 and 4 join there (the game itself asks for player 2)
+static void ChallengeJoinUi() {
+    for (int k = 0; k < 2; k++) {
+        const int state = ChallengeJoin(k);
+        if (!state || (state == 1 && std::fmod(ImGui::GetTime(), 1.2) > 0.9)) continue;
+        char text[32];
+        std::snprintf(text, sizeof(text), state == 1 ? "%dP PRESS START" : "%dP JOINED", 3 + k);
+        SelectLine(text, 16, 106.0f + 20 * float(k), kPlayerColours[2 + k]);
+    }
+}
+
+// who won, 5 more than one
+static void WinnerLine(int won, float size, float y, float x) {
+    char text[24];
+    std::snprintf(text, sizeof(text), "PLAYER %d WINS", won);
+    SelectLine(won > 4 ? "DRAW" : text, size, y, won > 4 ? IM_COL32(255, 255, 255, 255) : kPlayerColours[won - 1], x);
+}
+
+// Endurance and Balancing Act for two to four: the K.O.s of all together, in the battle top centre, with three screens where they
+// meet, with four above the map, which is there; on the results, whose pages are players 1 and 2 only, with everyone's own. Ironman: the team's total and its stages. Speed Demon and Combo Mania: who won there and on Xtreme's
+// end screen (in its RANK's place), with everyone's points
+static void ChallengeTeamUi() {
+    int kos[4], kind = 0;
+    const int what = ChallengeTeam(kos, kind);
+    if (!what) return;
+    if (kind == 3) {
+        const bool end = what == 3;
+        const float x = end ? 32.0f : 300.0f, y = end ? 178.0f : 280.0f;
+        static const char* const kStages[3] = {"SPEED DEMON", "BALANCING ACT", "COMBO MANIA"};
+        char text[40];
+        std::snprintf(text, sizeof(text), "TEAM   %d", std::clamp(std::max(0, kos[0]) + std::max(0, kos[1]) + std::max(0, kos[2]), 0, 9999));
+        SelectLine(text, end ? 22.0f : 26.0f, y, IM_COL32(255, 255, 255, 255), x);
+        for (int s = 0; s < 3; s++) {
+            if (kos[s] < 0) continue;
+            std::snprintf(text, sizeof(text), "%s   %d", kStages[s], kos[s]);
+            SelectLine(text, end ? 13.0f : 16.0f, y + (end ? 25.0f : 34.0f) + (end ? 15.0f : 20.0f) * float(s), IM_COL32(230, 215, 160, 255), x);
+        }
+        return;
+    }
+    if (kind) {
+        const bool end = what == 3;
+        const float x = end ? 32.0f : 300.0f, y = end ? 178.0f : 280.0f;
+        if (const int won = ChallengeWon()) WinnerLine(won, end ? 22.0f : 26.0f, y, x);
+        for (int p = 0, row = 0; p < 4 && kind == 2; p++) {
+            if (kos[p] < 0) continue;
+            char points[24];
+            std::snprintf(points, sizeof(points), "%dP   %d PT", p + 1, kos[p]);
+            SelectLine(points, 16, y + (end ? 28.0f : 34.0f) + 20 * float(row / 2), kPlayerColours[p], x + (row % 2 ? 120.0f : 0.0f));
+            row++;
+        }
+        return;
+    }
+    int all = 0;
+    for (const int k : kos) all += std::max(0, k);
+    char text[32];
+    if (what > 1) {
+        const bool end = what == 3;
+        const float x = end ? 32.0f : 300.0f, y = end ? 178.0f : 280.0f;
+        std::snprintf(text, sizeof(text), "TEAM   %d K.O.s", all);
+        SelectLine(text, end ? 22.0f : 26.0f, y, IM_COL32(255, 255, 255, 255), x);
+        for (int p = 0, row = 0; p < 4; p++) {
+            if (kos[p] < 0) continue;
+            std::snprintf(text, sizeof(text), "%dP   %d", p + 1, kos[p]);
+            SelectLine(text, 16, y + (end ? 28.0f : 34.0f) + 20 * float(row / 2), kPlayerColours[p], x + (row % 2 ? 120.0f : 0.0f));
+            row++;
+        }
+        return;
+    }
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    const bool four = FourScreens();
+    const float h = size.y, high = h * 0.026f, half = h * 0.085f, tall = h * 0.032f, edge = std::max(1.0f, high / 16);
+    // four_views.cpp's map: a square from 0.373 of the height on. Endurance's field begins at 0.463 in it, the bridge's anywhere
+    const float y = !four ? h * (AutoShown(0) ? 0.057f : 0.015f) : !MapMiddle() ? h / 2 - tall / 2 : h * (ChallengeBridge() ? 0.335f : 0.413f);
+    std::snprintf(text, sizeof(text), "TEAM  %d", all);
+    ImDrawList* d = ImGui::GetForegroundDrawList();
+    d->AddRectFilled(ImVec2(size.x / 2 - half, y), ImVec2(size.x / 2 + half, y + tall), IM_COL32(0, 0, 0, four ? 200 : 130), h * 0.008f);
+    const ImVec2 at(size.x / 2 - LabelFont(high)->CalcTextSizeA(high, FLT_MAX, 0, text).x / 2, y + (tall - high) / 2);
+    for (int c = 0; c < 4; c++)
+        d->AddText(LabelFont(high), high, ImVec2(at.x + (c & 1 ? edge : -edge), at.y + (c & 2 ? edge : -edge)), IM_COL32(0, 0, 0, 220), text);
+    d->AddText(LabelFont(high), high, at, IM_COL32(255, 255, 255, 255), text);
+}
+
+// Versus Mode two against two, a challenge for three or four: whose pick it is, under the select's own "1P CHARACTER SELECT"
+// and "Controller port3"
+static void TeamSelectUi() {
+    static double won_until = 0;
+    static int won = 0;
+    int w = GuardWinner();
+    if (!w) w = ChallengeWinner();
+    if (w) won = w, won_until = ImGui::GetTime() + 8;
+    const bool over = ImGui::GetTime() < won_until;
+    int who = TeamSelect();
+    if (!who && !over) return;
+    const bool free = who > 3;
+    if (free) who -= 3;
+    const auto line = [](const char* words, float size, float y, ImU32 colour) { SelectLine(words, size, y, colour); };
+    if (over && !who) {   // the game's own words know players 1 and 2 only
+        WinnerLine(won, 32, 60, 30);
+        return;
+    }
+    line(free ? "PLAYERS 3 AND 4" : "TEAM SELECT", 20, 106, IM_COL32(255, 255, 255, 255));
+    if (free) {
+        line(who == 1 ? "Player 3, alone" : who == 2 ? "Player 4, alone" : "The fourth one (AI)", 14, 128, kPlayerColours[who == 1 ? 2 : 3]);
+        return;
+    }
+    line(who == 1 ? "Player 3, with player 1" : who == 2 ? "Player 4, with player 2" : "Player 2's partner (AI)", 14, 128,
+         kPlayerColours[who == 1 ? 2 : 3]);
+}
+
+// the window is up, before the renderer reads the fonts
 void LabelFontsLoad() {
     char path[MAX_PATH];
     const UINT n = GetWindowsDirectoryA(path, MAX_PATH);
@@ -468,7 +781,12 @@ void LabelFontsLoad() {
 }
 
 void SettingsUi(double fps) {
+    MarksUi();
+    TeamSelectUi();
+    ChallengeJoinUi();
     FpsUi(fps);
+    BackUi();
+    ChallengeTeamUi();
     ModsUi();
     if (!g_open) return;
     ImGuiIO& io = ImGui::GetIO();

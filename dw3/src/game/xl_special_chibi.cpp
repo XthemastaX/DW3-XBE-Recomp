@@ -109,8 +109,7 @@ void Dw3XlSpecialChiBiPick(X86Context& ctx, uint8_t* base) {
     g_special = held && dw3::XlMode() && dw3::XlXtreme() && R32(kSelMode) == kFree && R32(kSelMap) == kChiBi &&
                 R32(kSelSide) == kDongZhuoSide && dw3::XlTacticsUnlocked(0);
     if (g_special)
-        LOGI("xl special chi bi: chosen (%s%s)", g_triggers ? "LT + RT held" : "debug: forced",
-             dw3::XlTacticsUnlocked(0) ? "" : ", debug: without Lu Bu's Tactics costume");
+        LOGI("xl special chi bi: chosen (LT + RT held)");
     else if (g_triggers && dw3::XlMode())
         LOGI("xl special chi bi: LT + RT held on map %u side %u (mode %u, %s, Lu Bu's Tactics costume %s): not special",
              R32(kSelMap), R32(kSelSide), R32(kSelMode), dw3::XlXtreme() ? "XTREME" : "ORIGINAL",

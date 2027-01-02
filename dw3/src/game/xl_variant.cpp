@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -86,6 +87,8 @@ bool ReadFiles(std::ifstream& f, uint32_t n, std::vector<File>& out) {
 }
 
 void Load() {
+    static std::mutex lock;
+    std::lock_guard<std::mutex> hold(lock);
     if (g.loaded) return;
     g.loaded = true;
     std::ifstream f(app::ExeDir() / "xl" / "runan" / "variants.bin", std::ios::binary);

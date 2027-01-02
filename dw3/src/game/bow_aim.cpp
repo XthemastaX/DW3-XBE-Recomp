@@ -46,6 +46,7 @@ void Clamp(float& v, float base, float limit) {
 }  // namespace
 
 bool& MouseBowAim() { return g_on; }
+void AimPlaces(X86Context& ctx, uint32_t v, bool guard);   // four_views.cpp
 
 }  // namespace dw3
 
@@ -54,9 +55,11 @@ bool Dw3BowMouseAim(X86Context& ctx, uint8_t* base) {
     using namespace dw3;
     uint32_t ctrl = ctx.eax;
     const uint32_t player = ::kernel::R32(ctrl);
-    input::MouseAimWanted(g_on);
+    const bool guard = ctrl != 0x5428B8 + player * 0x60;   // a bodyguard's controller (guard_players.cpp)
+    AimPlaces(ctx, player, guard);
+    if (!guard) input::MouseAimWanted(g_on);
     if (!g_on) return false;
-    if (player > 1) return false;
+    if (player > 1 || guard) return false;
     // the keyboard and mouse are controller 1, which player 2 may have; alone, any controller is player 1's
     const bool two = (::kernel::R32(0x3E4BC4) & 0x400) != 0;
     if (two ? ::kernel::R32(kPorts + 4 * player) != 0 : player != 0) return false;

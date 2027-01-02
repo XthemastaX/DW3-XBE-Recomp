@@ -1013,6 +1013,7 @@ namespace dw3 { void KafkaSprintf(uint32_t esp); }    // src/game/kafka.cpp: her
 namespace dw3 { void RaidenSprintf(uint32_t esp); }   // src/game/raiden.cpp: hers
 namespace dw3 { void LingQiSprintf(uint32_t esp); }   // src/game/lingqi.cpp: hers
 namespace dw3 { void DongBaiSprintf(uint32_t esp); }   // src/game/dongbai.cpp: hers
+namespace dw3 { void GuinaifenSprintf(uint32_t esp); }   // src/game/guinaifen.cpp: hers
 void Dw3GermanSprintf(X86Context& ctx, uint8_t* base) {
     (void)base;
     dw3::ZiluanSprintf(ctx.esp);
@@ -1021,6 +1022,7 @@ void Dw3GermanSprintf(X86Context& ctx, uint8_t* base) {
     dw3::RaidenSprintf(ctx.esp);
     dw3::LingQiSprintf(ctx.esp);
     dw3::DongBaiSprintf(ctx.esp);
+    dw3::GuinaifenSprintf(ctx.esp);
     // the bodyguards' line of the battle preparation's equipment panel (0x2C49B: "%d %ss", the count and type, "8
     // Soldiers"): the Japanese program writes the type and the count, "兵士" and "%d人" (0x2CFE9 / 0x2D04D); with
     // 日本語 the line is "兵士　8人", the format's two arguments swapped

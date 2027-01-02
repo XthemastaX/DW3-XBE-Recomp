@@ -52,7 +52,14 @@ void DongBaiNameCell(uint8_t* file, size_t size);    // dongbai.cpp: the same fo
 uint32_t DongBaiNameNumber(uint32_t n);
 bool DongBaiNameActive();
 uint32_t DongBaiUnitName(uint32_t unit, uint32_t n);
+void GuinaifenNameCell(uint8_t* file, size_t size);    // guinaifen.cpp: the same for Ma Chao's costume, cell 329
+uint32_t GuinaifenNameNumber(uint32_t n);
+bool GuinaifenNameActive();
+uint32_t GuinaifenUnitName(uint32_t unit, uint32_t n);
 uint32_t CostumeMirrorPlayerUnit();                    // wo2_nuwa.cpp: a mirror match's costume player's unit
+bool GuardFree();                                    // guard_versus.cpp: Versus Mode, everyone for themselves
+bool GuardPartner(uint32_t unit);                    // ... a Warrior of a player there
+uint32_t GuardRow(uint32_t unit);                    // guard_npc.cpp: a Warrior bodyguard's row in the characters' table
 uint32_t ZiluanNameNumber(uint32_t n);               // ... Cao Cao's name number in his costume's battle: 335
 bool ZiluanNameActive();            // lang_german.cpp: the pack's line for a port line, else en
 uint32_t SlotPack();                                 // lang_korean.cpp: the Japanese slot's pack (1 Korean, 2-3 中文)
@@ -61,7 +68,7 @@ bool KrLayout();                                     // lang_german.cpp: 한국�
 namespace {
 constexpr uint32_t kConvertHud = 0xD8AA0;
 constexpr uint32_t kNames = 256, kCellW = 128, kCellH = 24, kWidth = 1024, kHeight = 640, kConverted = 512;
-constexpr uint32_t kFirst = 288, kSlots = 42;   // the spare cells' name numbers (rows 18-20; 330-335: Dong Bai's, Lu Ling Qi's, Raiden's, Kafka's, Hu Tao's
+constexpr uint32_t kFirst = 288, kSlots = 41;   // the spare cells' name numbers (rows 18-20; 329-335: the Ma Chao costume's, Dong Bai's, Lu Ling Qi's, Raiden's, Kafka's, Hu Tao's
                                                 // and Ziluan's names, hutao.cpp, ziluan.cpp)
 constexpr uint32_t kPersonCell = 287;            // a fixed cell: 人 (jp_name_pictures.py PERSON_CELL, row 17)
 constexpr uint32_t kPixels = 0x40;              // the TIM2's pixels (file header 16, picture header 48)
@@ -117,6 +124,7 @@ bool Read() {
     RaidenNameCell(g_file.data(), g_file.size());
     LingQiNameCell(g_file.data(), g_file.size());
     DongBaiNameCell(g_file.data(), g_file.size());
+    GuinaifenNameCell(g_file.data(), g_file.size());
     ZiluanNameCell(g_file.data(), g_file.size());   // (converted again from this copy: his cell kept)
     std::ifstream r(dir / "name_readings.bin", std::ios::binary);
     std::vector<uint8_t> e((std::istreambuf_iterator<char>(r)), std::istreambuf_iterator<char>());
@@ -1144,7 +1152,7 @@ void Dw3JpDatabaseYears(X86Context& ctx, uint8_t* base) {
 void Dw3JpSpareCellOk(X86Context& ctx, uint8_t* base) {
     (void)base;
     using namespace dw3;
-    if (const uint32_t n = ::kernel::R32(ctx.esp + 8); ::kernel::R32(ctx.esp + 4) == 0 && (n >= 330 && n <= 335)) {
+    if (const uint32_t n = ::kernel::R32(ctx.esp + 8); ::kernel::R32(ctx.esp + 4) == 0 && (n >= 329 && n <= 335)) {
         ctx.ecx = 0, ctx.eax = n;   // (Dw3CostumeNamePanel's: Hu Tao's and Ziluan's cells, any language)
         return;
     }
@@ -1153,6 +1161,7 @@ void Dw3JpSpareCellOk(X86Context& ctx, uint8_t* base) {
     if (ctx.ecx == 0 && RaidenNameActive()) ctx.eax = RaidenNameNumber(ctx.eax);   // (the Raiden Shogun's)
     if (ctx.ecx == 0 && LingQiNameActive()) ctx.eax = LingQiNameNumber(ctx.eax);   // (Lu Ling Qi's)
     if (ctx.ecx == 0 && DongBaiNameActive()) ctx.eax = DongBaiNameNumber(ctx.eax);   // (Dong Bai's)
+    if (ctx.ecx == 0 && GuinaifenNameActive()) ctx.eax = GuinaifenNameNumber(ctx.eax);   // (the Ma Chao costume's)
     if (ctx.ecx == 0 && ZiluanNameActive()) ctx.eax = ZiluanNameNumber(ctx.eax);   // (any language: Ziluan's cell)
     if (ServedPack() < 3 || ::kernel::R32(ctx.esp + 4) != 0) return;
     const uint32_t n = ::kernel::R32(ctx.esp + 8);
@@ -1171,7 +1180,7 @@ void Dw3JpLeaderName(X86Context& ctx, uint8_t* base) {
         return;
     }
     // Cao Cao as Ziluan, Zhao Yun as Hu Tao: the costume's cell, any language (without 軍団)
-    if (const uint32_t n = DongBaiNameNumber(LingQiNameNumber(RaidenNameNumber(KafkaNameNumber(HuTaoNameNumber(ZiluanNameNumber(ctx.eax)))))); n != ctx.eax) {
+    if (const uint32_t n = GuinaifenNameNumber(DongBaiNameNumber(LingQiNameNumber(RaidenNameNumber(KafkaNameNumber(HuTaoNameNumber(ZiluanNameNumber(ctx.eax))))))); n != ctx.eax) {
         ctx.eax = n;
         return;
     }
@@ -1186,7 +1195,7 @@ void Dw3JpLeaderName(X86Context& ctx, uint8_t* base) {
 // [[hook]]s where a unit's name number (+0x251) was just read: 0xB14C0 (edx; ecx the unit) and 0xB14E4 (ecx; eax the
 // unit), the player's panel in split screen and alone; 0x87D26 (ebx; edx the unit), the name over a unit, which takes
 // its cell from the picture without 0x7FC20
-static uint32_t CostumeUnitName(uint32_t unit, uint32_t n) { return dw3::DongBaiUnitName(unit, dw3::LingQiUnitName(unit, dw3::RaidenUnitName(unit, dw3::KafkaUnitName(unit, dw3::HuTaoUnitName(unit, dw3::ZiluanUnitName(unit, n)))))); }
+static uint32_t CostumeUnitName(uint32_t unit, uint32_t n) { return dw3::GuinaifenUnitName(unit, dw3::DongBaiUnitName(unit, dw3::LingQiUnitName(unit, dw3::RaidenUnitName(unit, dw3::KafkaUnitName(unit, dw3::HuTaoUnitName(unit, dw3::ZiluanUnitName(unit, n))))))); }
 void Dw3CostumeNamePanelSplit(X86Context& ctx, uint8_t* base) {
     (void)base;
     ctx.edx = CostumeUnitName(ctx.ecx, ctx.edx);
@@ -1220,6 +1229,13 @@ void Dw3CostumeNameTargetLeader(X86Context& ctx, uint8_t* base) {
     if (p < 0) return;
     g_target_leader[p] = ~0u;
     const uint32_t mine = dw3::CostumeMirrorPlayerUnit(), unit = ctx.edi;
+    if (dw3::GuardFree() && dw3::GuardPartner(unit)) {   // everyone for themselves: players 3 and 4 have no leader, their own
+        if (const uint32_t row = dw3::GuardRow(unit); row != ~0u) {
+            ctx.eax = G<uint8_t>(0x238778 + row * 15);
+            g_target_leader[p] = CostumeUnitName(unit, ctx.eax);
+            return;
+        }
+    }
     if (!mine) return;
     auto row = [](uint32_t u) { return G<uint8_t>(u + 0x244) * 255u + G<uint8_t>(u + 0x249); };
     const uint32_t r = 0x3986F8 + 72 * row(unit);

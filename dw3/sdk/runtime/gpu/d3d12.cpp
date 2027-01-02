@@ -3411,6 +3411,7 @@ float HudShift(const State& s, const Assembled& a, float& side, float& stretch) 
     float mid = (lo + hi) * 0.5f;
     float mx = (left + right) * 0.5f;
     bool block = false;
+    float picture = 0;   // a block's own: the lines of the title's picture
     for (uint32_t i = 0; i < s.rhw_side_count && i < s.rhw_sides.size(); i++) {
         const auto& b = s.rhw_sides[i];
         if (mx >= b[0] && mid >= b[1] && mx <= b[2] && mid <= b[3] && right - left >= b[5] &&
@@ -3421,6 +3422,7 @@ float HudShift(const State& s, const Assembled& a, float& side, float& stretch) 
             if (b[6] < 0) {
                 block = true;
                 mid = (b[1] + b[3]) * 0.5f;
+                if (b[6] < -1) picture = -b[6];
             }
             break;
         }
@@ -3438,6 +3440,12 @@ float HudShift(const State& s, const Assembled& a, float& side, float& stretch) 
     // a tall piece across the line (a banner's backing between its two rules) stretches: its top moves with the pieces
     // above the line, its bottom with those below
     constexpr float kTall = 64;
+    if (picture > 0 && (lo <= 0 || hi >= picture) && hi - lo >= kTall) {   // (tall: not a rule on its way in)
+        const float shift = mid > line ? below : above;
+        const float top = lo <= 0 ? 0 : lo + shift, bottom = hi >= picture ? s.rhw_copy_to : hi + shift;
+        stretch = (bottom - top) / (hi - lo) - 1;
+        return top - (1 + stretch) * lo;
+    }
     if (!block && lo < line && hi > line && hi - lo >= kTall) {
         stretch = (below - above) / (hi - lo);
         return above - stretch * lo;
@@ -4163,13 +4171,35 @@ float lit(float2 uv, float z) {
     }
     return sum / 25;
 }
+// The depth's change a pixel along one axis, straight across a flat face. Measured on either side past the pixel's own
+// face edge, each side counting by how well it goes on from here: SealHlsl's grown triangles leave a small step at every
+// edge, and neighbouring pixels alone (ddx, ddy) took it for the surface's direction, a dotted line along each triangle
+float slope(int2 p, int2 by, float d, float soft) {
+    float a = depth.Load(int3(p - 2 * by, 0)), b = depth.Load(int3(p - by, 0));
+    float c = depth.Load(int3(p + by, 0)), e = depth.Load(int3(p + 2 * by, 0));
+    float l = 2 * b - a - d, r = 2 * c - e - d, m = b + c - 2 * d;
+    float3 k = 1 / (float3(l * l, r * r, m * m) + soft * soft);
+    k *= k;
+    return dot(k, float3(b - a, e - c, (c - b) * 0.5)) / (k.x + k.y + k.z);
+}
 float4 psmain(V i) : SV_Target {
     float d = depth.Load(int3(i.pos.xy, 0));
     if (d <= 0) discard;
     float w = -lens.y / (lens.x - d);
     float2 n = i.uv * lens.zw * to_ndc.xy + to_ndc.zw;
     float3 at = i.ax * (n.x * w - i.off.x) + i.ay * (n.y * w - i.off.y) + i.aw * (w - i.off.z);
-    float3 up = cross(ddx(at), ddy(at));
+    float2 size;
+    depth.GetDimensions(size.x, size.y);
+    int step = max(1, int(round(size.x / lens.z * 0.5)));   // half a console pixel
+    float soft = 0.1 * look.w * abs(lens.y) / (w * w);      // a tenth of the map's texel, as depth
+    int2 px = int2(i.pos.xy);
+    float2 dd = float2(slope(px, int2(step, 0), d, soft), slope(px, int2(0, step), d, soft)) / step;
+    // the surface a pixel to the right and a pixel down
+    float wx = -lens.y / (lens.x - d - dd.x), wy = -lens.y / (lens.x - d - dd.y);
+    float2 one = lens.zw / size * to_ndc.xy;
+    float3 tx = i.ax * ((n.x + one.x) * wx - n.x * w) + i.ay * (n.y * (wx - w)) + i.aw * (wx - w);
+    float3 ty = i.ax * (n.x * (wy - w)) + i.ay * ((n.y + one.y) * wy - n.y * w) + i.aw * (wy - w);
+    float3 up = cross(tx, ty);
     up /= max(length(up), 1e-6);
     if (dot(up, i.aw) > 0) up = -up;      // toward the camera
     if (w > look.z) discard;

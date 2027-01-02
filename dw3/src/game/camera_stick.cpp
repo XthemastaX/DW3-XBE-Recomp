@@ -40,6 +40,11 @@
 
 namespace dw3 {
 
+bool& GuardPlayers();   // src/game/guard_players.cpp
+int GuardPort(uint32_t player);
+int GuardFollowed();     // src/game/four_views.cpp: a bodyguard's own camera runs in its player's place, -1 none
+bool GuardRecentring();
+
 namespace {
 
 constexpr uint32_t kCameras = 0x266720, kCameraSize = 0x270;
@@ -64,7 +69,7 @@ struct Cam {
     float dist = 600;
     std::chrono::steady_clock::time_point last{};
 };
-Cam g_cam[2];   // the players'
+Cam g_cam[4];   // the players', then their bodyguards' (four views)
 int g_follow = -1;  // the camera in the plain follow now
 
 float F(uint32_t va) {
@@ -90,8 +95,16 @@ float Axis(int16_t v) {
 void Stick(int cam, float& x, float& y) {
     x = y = 0;
     bool two = (::kernel::R32(kBattleState) & kTwoPlayers) != 0;
+    if (const int guard = GuardFollowed(); guard >= 0) {
+        const int port = GuardPort(uint32_t(guard));
+        const input::Pad p = port < 0 ? input::Pad{} : input::Poll(port);
+        if (p.connected) x = Axis(p.rx), y = Axis(p.ry);
+        return;
+    }
     for (int port = 0; port < 4; port++) {
         if (two && uint32_t(port) != ::kernel::R32(kPorts + 4 * uint32_t(cam))) continue;
+        // the other controllers play the bodyguards: the camera is player 1's alone
+        if (!two && GuardPlayers() && uint32_t(port) != ::kernel::R32(kPorts)) continue;
         input::Pad p = input::Poll(port);
         if (!p.connected) continue;
         float px = Axis(p.rx), py = Axis(p.ry);
@@ -101,6 +114,7 @@ void Stick(int cam, float& x, float& y) {
 }
 
 bool Recentring(int cam) {
+    if (GuardFollowed() >= 0) return GuardRecentring();
     for (uint32_t c = kControllers; c < kControllers + 2 * kControllerSize; c += kControllerSize)
         if (::kernel::R32(c) == uint32_t(cam) && ::kernel::R32(c + 4)) return true;
     return false;
@@ -112,6 +126,11 @@ float Pitch(float height, float dist) { return -std::atan2(height, std::max(dist
 }  // namespace
 
 bool& CameraStick() { return g_on; }
+// a camera was placed anew (0, 1 the players', 2, 3 their bodyguards'): nothing of the old turn is left
+void CameraStickForget(uint32_t cam) {
+    if (cam < 4) g_cam[cam] = {};
+}
+float CameraStickTilt(uint32_t cam) { return cam < 4 ? g_cam[cam].tilt / kDeg : 0; }
 
 }  // namespace dw3
 
@@ -124,7 +143,7 @@ static int Turn(uint32_t cam, uint32_t target, uint32_t height) {
     input::MouseLookWanted(g_on);  // the mouse turns it too, without the keyboard window's mouse look setting
     if (!g_on || cam < kCameras || cam >= kCameras + 2 * kCameraSize) return -1;
     int i = int((cam - kCameras) / kCameraSize);
-    Cam& c = g_cam[i];
+    Cam& c = g_cam[GuardFollowed() >= 0 ? i + 2 : i];
     auto now = std::chrono::steady_clock::now();
     float dt = std::clamp(std::chrono::duration<float>(now - c.last).count(), 0.0f, 0.05f);
     c.last = now;
@@ -234,7 +253,7 @@ void Dw3CameraFollow(X86Context& ctx, uint8_t* base) {
 void Dw3CameraPitchGoal(X86Context& ctx, uint8_t* base) {
     (void)base;
     if (g_follow < 0 || ctx.esi != kCameras + uint32_t(g_follow) * kCameraSize) return;
-    const Cam& c = g_cam[g_follow];
+    const Cam& c = g_cam[GuardFollowed() >= 0 ? g_follow + 2 : g_follow];
     if (c.pitch != 0) WF(ctx.esp + 0x14, F(ctx.esp + 0x14) + c.pitch);
 }
 

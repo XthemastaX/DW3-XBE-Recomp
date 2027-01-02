@@ -5,6 +5,8 @@
 //   0x9C894), from its next start.
 // - The choice: one track for all battles (default: each stage's own), and per stage (map) one that wins over it
 //   ("as All battles", "the stage's own" or a track). Saved in settings.toml's [battle_music]: all = key, map_NN = key.
+//   Between the two, one per theme (Gate Captain's idea): DW3's battle tracks 0-23 and Cham-ba-ra, theme_NN = key. It
+//   plays wherever the game starts that track, an event's too (All battles and a stage's choice take the battle's only).
 //   Taken when the battle's music starts, so a change counts from the next battle.
 // - Music volume: a percentage of the volume the game plays music at (battles, menus, jingles: every music stream,
 //   audio::SetMusicGain), at once. Setting volume; over 100 % a limiter keeps it from clipping.
@@ -24,6 +26,8 @@
 //   loop points as src/game/xl_music.cpp has them), a file by the path d:\media\sounds\xbm.wav, which the file system
 //   opens as the chosen file (BattleMusicFile). Other tracks a battle plays (Lu Bu's theme from an event, the victory
 //   and defeat jingles) stay as they are.
+// - Keep my music (setting keep): a battle's chosen track plays on when an event asks for another (0xC5751: the event
+//   action 0xC5740 queues it, the only way an event changes music). Not queued, so it neither fades nor starts again.
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -41,6 +45,7 @@
 
 #include "app/app.h"
 #include "audio/audio.h"
+#include "common/search_box.h"
 #include "common/settings_ui.h"
 #include "core/log.h"
 #include "game/battle_music.h"
@@ -97,6 +102,9 @@ constexpr Menu kMenus[] = {
 constexpr size_t kMenuCount = sizeof(kMenus) / sizeof(kMenus[0]);
 constexpr size_t kJingles = kMenuCount - 3;   // from here on: the battle's end
 std::string g_menu[kMenuCount];
+constexpr size_t kThemes = 25;   // the battle tracks: 0-23 and Cham-ba-ra
+std::string g_theme[kThemes];    // "" the game's own, or All battles at a battle's start
+uint32_t ThemeTrack(size_t i) { return i + 1 == kThemes ? kChambara : uint32_t(i); }
 constexpr uint32_t kPlayerPick = 0x9C894;   // the Options music player's play call (its own pick stays as it is)
 uint32_t g_menu_logged = ~0u;   // the menu track last logged
 bool g_open = false;
@@ -105,6 +113,7 @@ int g_volume = 100, g_volume_origins = 100;   // %
 std::atomic<bool> g_origins{false};           // the track playing is one of Origins' layered themes
 
 bool g_battles_only = false;
+std::atomic<bool> g_keep{false};              // an event's music leaves the battle's chosen track playing
 std::atomic<bool> g_battle_started{false};   // the battle's music was started, its loop not left yet
 float g_gain = 1;                            // as last given to the sound output
 
@@ -120,6 +129,9 @@ uint32_t g_stage_track = 0;
 Track g_now;
 fs::path g_served;
 bool g_logged_play = false;
+bool g_stage_own = false;             // this stage is set to its own music: a choice for its theme doesn't count
+uint32_t g_sounding_track = ~0u;      // the battle track last started by the game, and what played for it ("" itself)
+std::string g_sounding;
 
 std::string Guest(uint32_t a) {
     if (!a || a == 0xFFFFFFFFu) return {};
@@ -292,6 +304,17 @@ const Track* Find(const std::string& key) {
     return nullptr;
 }
 
+std::string Dw3Key(uint32_t track) { return "dw3/" + std::string(track < 10 ? "0" : "") + std::to_string(track); }
+std::string ThemeKey(size_t i) { return Dw3Key(ThemeTrack(i)); }
+
+// the choice for a theme by its track, "" none
+std::string ThemeChoice(uint32_t track) {
+    std::lock_guard<std::recursive_mutex> list(g_list);
+    for (size_t i = 0; i < kThemes; i++)
+        if (ThemeTrack(i) == track) return g_theme[i];
+    return {};
+}
+
 std::string Label(const std::string& key, const char* none) {
     if (key.empty()) return none;
     if (key == "stage") return "The stage's own";
@@ -313,18 +336,22 @@ uint32_t ServedPath() {
 bool Picker(const char* id, std::string& key, const char* none, bool stage_choice) {
     bool changed = false;
     ImGui::SetNextItemWidth(-1);
-    if (!ImGui::BeginCombo(id, Label(key, none).c_str(), ImGuiComboFlags_HeightLarge)) return false;
-    if (ImGui::Selectable(none, key.empty())) key.clear(), changed = true;
-    if (stage_choice && ImGui::Selectable("The stage's own", key == "stage")) key = "stage", changed = true;
+    const char* part;
+    if (!SearchCombo(id, Label(key, none).c_str(), "Type a part of a track's or a game's name", part)) return false;
+    bool any = false;
+    const std::string now = key;
+    if (SearchHas(none, part) && (any = true, SearchItem(none, now.empty()))) key.clear(), changed = true;
+    if (stage_choice && SearchHas("The stage's own", part) && (any = true, SearchItem("The stage's own", now == "stage"))) key = "stage", changed = true;
     std::string group;
     for (const Track& t : g_tracks) {
+        if (!SearchHas(t.label + " " + t.group, part)) continue;
+        any = true;
         if (t.group != group) ImGui::SeparatorText((group = t.group).c_str());
         ImGui::PushID(t.key.c_str());
-        if (ImGui::Selectable(t.label.c_str(), key == t.key)) key = t.key, changed = true;
-        if (key == t.key) ImGui::SetItemDefaultFocus();
+        if (SearchItem(t.label.c_str(), now == t.key)) key = t.key, changed = true;
         ImGui::PopID();
     }
-    ImGui::EndCombo();
+    SearchComboEnd(any);
     return changed;
 }
 
@@ -345,9 +372,15 @@ void BattleMusicSettingsLoad(const void* table) {
     // (settings from before Origins' own: as loud as the music was)
     g_volume_origins = int(std::clamp<int64_t>((*t)["volume_origins"].value_or(int64_t(g_volume)), 0, kMaxVolume));
     g_battles_only = (*t)["volume_battles_only"].value_or(false);
+    g_keep = (*t)["keep"].value_or(false);
     ApplyVolume();
     for (size_t i = 0; i < kMenuCount; i++)
         g_menu[i] = (*t)[std::string("menu_") + kMenus[i].key].value_or(std::string());
+    for (size_t i = 0; i < kThemes; i++) {
+        char k[16];
+        std::snprintf(k, sizeof(k), "theme_%02u", ThemeTrack(i));
+        g_theme[i] = (*t)[k].value_or(std::string());
+    }
     for (uint32_t m = 0; m < kMaps; m++) {
         char k[16];
         std::snprintf(k, sizeof(k), "map_%02u", m);
@@ -360,11 +393,18 @@ void BattleMusicSettingsSave(void* table) {
     if (g_volume != 100) mine.insert_or_assign("volume", int64_t(g_volume));
     if (g_volume != 100 || g_volume_origins != 100) mine.insert_or_assign("volume_origins", int64_t(g_volume_origins));
     if (g_battles_only) mine.insert_or_assign("volume_battles_only", true);
+    if (g_keep) mine.insert_or_assign("keep", true);
     int states = 0;
     const MusicLayersState* state = MusicLayersStates(states);
     if (const int held = MusicLayersHeld(); held >= 0) mine.insert_or_assign("origins_state", std::string(state[held].key));
     for (size_t i = 0; i < kMenuCount; i++)
         if (!g_menu[i].empty()) mine.insert_or_assign(std::string("menu_") + kMenus[i].key, g_menu[i]);
+    for (size_t i = 0; i < kThemes; i++) {
+        if (g_theme[i].empty()) continue;
+        char k[16];
+        std::snprintf(k, sizeof(k), "theme_%02u", ThemeTrack(i));
+        mine.insert_or_assign(k, g_theme[i]);
+    }
     for (uint32_t m = 0; m < kMaps; m++) {
         if (g_map[m].empty()) continue;
         char k[16];
@@ -397,11 +437,13 @@ void BattleMusicButton() {
         g_open = true;
     }
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Pick the music battles play (one track for all battles, and per stage) and the menus'.\n"
+        ImGui::SetTooltip("Pick the music battles play (for all battles, per stage or per theme) and the menus'.\n"
                           "Any DW3 track, add-on packs' music (mods\\<pack>\\music) and music the setup imports from\n"
                           "your other Dynasty Warriors discs (music\\ beside the exe). Takes effect from the next battle.");
     int n = 0;
     for (const std::string& m : g_map) n += !m.empty();
+    int themes = 0;
+    for (const std::string& m : g_theme) themes += !m.empty();
     int menus = 0;
     for (const std::string& m : g_menu) menus += !m.empty();
     std::lock_guard<std::recursive_mutex> list(g_list);
@@ -409,6 +451,10 @@ void BattleMusicButton() {
     if (g_all.empty() && !n) ImGui::TextDisabled("(each stage's own)");
     else if (!g_all.empty()) ImGui::TextDisabled("(all: %s%s)", Label(g_all, "").c_str(), n ? ", some stages own" : "");
     else ImGui::TextDisabled("(%d stage%s changed)", n, n == 1 ? "" : "s");
+    if (themes) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("(%d theme%s changed)", themes, themes == 1 ? "" : "s");
+    }
     if (menus) {
         ImGui::SameLine();
         ImGui::TextDisabled("(%d menu%s / jingle%s changed)", menus, menus == 1 ? "" : "s", menus == 1 ? "" : "s");
@@ -431,6 +477,7 @@ void BattleMusicUi() {
         if (ImGui::Button("Reset all")) {
             g_all.clear();
             for (std::string& m : g_map) m.clear();
+            for (std::string& m : g_theme) m.clear();
             for (std::string& m : g_menu) m.clear();
             save = true;
         }
@@ -517,6 +564,16 @@ void BattleMusicUi() {
                    "They are quieter than other music when only some of their instruments play.");
         ImGui::SeparatorText("All battles");
         if (Picker("##all", g_all, "Each stage's own", false)) save = true;
+        if (bool keep = g_keep; ImGui::Checkbox("Keep my music when an event changes it", &keep)) {
+            g_keep = keep;
+            save = true;
+            LOGI("battle music: events %s", keep ? "keep the chosen music" : "change the music");
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Some battle events start another track, such as Lu Bu's theme. With this on, the music you picked\n"
+                              "for the battle plays on without a break, also where you picked music for the event's theme. Stages\n"
+                              "left at their own music still change with events, and the victory and defeat jingles still play.\n"
+                              "Counts from the next event.");
         auto rows = [&](const char* id, size_t from, size_t to) {
             if (!ImGui::BeginTable(id, 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit)) return;
             ImGui::TableSetupColumn("Menu", ImGuiTableColumnFlags_WidthFixed, em * 25);
@@ -534,28 +591,59 @@ void BattleMusicUi() {
             }
             ImGui::EndTable();
         };
-        ImGui::SeparatorText("Victory and defeat (played once)");
-        rows("##jingles", kJingles, kMenuCount);
-        ImGui::SeparatorText("Menu music");
-        rows("##menus", 0, kJingles);
-        ImGui::TextDisabled("A menu's change plays the next time its music starts.");
-        ImGui::SeparatorText("Per stage (wins over All battles)");
-        if (ImGui::BeginTable("##stages", 2, ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit)) {
-            ImGui::TableSetupColumn("Stage", ImGuiTableColumnFlags_WidthFixed, em * 15);
-            ImGui::TableSetupColumn("Music", ImGuiTableColumnFlags_WidthStretch);
-            for (uint32_t m = 0; m < kMaps; m++) {
-                ImGui::PushID(int(m));
-                ImGui::TableNextRow();
-                ImGui::TableNextColumn();
-                ImGui::AlignTextToFramePadding();
-                std::string name = MapName(m);
-                if (!g_map[m].empty()) ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.4f, 1.0f), "%s", name.c_str());
-                else ImGui::TextUnformatted(name.c_str());
-                ImGui::TableNextColumn();
-                if (Picker("##music", g_map[m], "As All battles", true)) save = true;
-                ImGui::PopID();
+        if (ImGui::BeginTabBar("##lists")) {
+            if (ImGui::BeginTabItem("By stage")) {
+                ImGui::TextDisabled("Wins over its theme's music and All battles.");
+                if (ImGui::BeginTable("##stages", 2, ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit)) {
+                    ImGui::TableSetupColumn("Stage", ImGuiTableColumnFlags_WidthFixed, em * 15);
+                    ImGui::TableSetupColumn("Music", ImGuiTableColumnFlags_WidthStretch);
+                    for (uint32_t m = 0; m < kMaps; m++) {
+                        ImGui::PushID(int(m));
+                        ImGui::TableNextRow();
+                        ImGui::TableNextColumn();
+                        ImGui::AlignTextToFramePadding();
+                        std::string name = MapName(m);
+                        if (!g_map[m].empty()) ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.4f, 1.0f), "%s", name.c_str());
+                        else ImGui::TextUnformatted(name.c_str());
+                        ImGui::TableNextColumn();
+                        if (Picker("##music", g_map[m], "As its theme, or All battles", true)) save = true;
+                        ImGui::PopID();
+                    }
+                    ImGui::EndTable();
+                }
+                ImGui::EndTabItem();
             }
-            ImGui::EndTable();
+            if (ImGui::BeginTabItem("By theme")) {
+                ImGui::TextDisabled("Wherever the game would play that theme, also when an event starts it. Wins over All battles.");
+                if (ImGui::BeginTable("##themes", 2, ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit)) {
+                    ImGui::TableSetupColumn("Theme", ImGuiTableColumnFlags_WidthFixed, em * 25);
+                    ImGui::TableSetupColumn("Music", ImGuiTableColumnFlags_WidthStretch);
+                    for (size_t i = 0; i < kThemes; i++) {
+                        const Track* own = Find(ThemeKey(i));   // (Cham-ba-ra: only with XL)
+                        if (!own) continue;
+                        ImGui::PushID(int(i));
+                        ImGui::TableNextRow();
+                        ImGui::TableNextColumn();
+                        ImGui::AlignTextToFramePadding();
+                        if (!g_theme[i].empty()) ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.4f, 1.0f), "%s", own->label.c_str());
+                        else ImGui::TextUnformatted(own->label.c_str());
+                        ImGui::TableNextColumn();
+                        if (Picker("##theme", g_theme[i], "The game's own, or All battles", false)) save = true;
+                        ImGui::PopID();
+                    }
+                    ImGui::EndTable();
+                }
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Menus and jingles")) {
+                ImGui::SeparatorText("Victory and defeat (played once)");
+                rows("##jingles", kJingles, kMenuCount);
+                ImGui::SeparatorText("Menu music");
+                rows("##menus", 0, kJingles);
+                ImGui::TextDisabled("A menu's change plays the next time its music starts.");
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
         }
         size_t files = std::count_if(g_tracks.begin(), g_tracks.end(), [](const Track& t) { return t.dw3 < 0; });
         if (!files)
@@ -606,6 +694,25 @@ bool MenuMusic(X86Context& ctx) {
 }
 }  // namespace
 
+namespace {
+// a battle track with a choice for its theme: what Play says in file, or false for none
+bool ThemeMusic(X86Context& ctx, bool& file) {
+    if (::kernel::R32(ctx.esp + 4) == kPlayerPick || (g_stage_own && ctx.esi == g_stage_track)) return false;
+    const std::string key = ThemeChoice(ctx.esi);
+    if (key.empty()) return false;
+    std::lock_guard<std::recursive_mutex> list(g_list);
+    const Track* t = Find(key);
+    if (!t) {
+        LOGW("battle music: theme %u's track %s isn't there any more; the game's own", ctx.esi, key.c_str());
+        return false;
+    }
+    LOGI("battle music: theme %u: %s: %s", ctx.esi, t->group.c_str(), t->label.c_str());
+    g_sounding = key;
+    file = Play(ctx, *t, true);
+    return true;
+}
+}  // namespace
+
 bool BattleMusicPath(X86Context& ctx) {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_origins = false;   // (Play sets it for the track it gives)
@@ -613,6 +720,8 @@ bool BattleMusicPath(X86Context& ctx) {
         if (InBattle()) g_seen = true;
         else if (g_seen) g_active = false;   // that battle is over
     }
+    g_sounding_track = ctx.esi, g_sounding.clear();
+    if (bool file = false; (!g_active || ctx.esi != g_stage_track) && ThemeMusic(ctx, file)) return file;
     // the menus' tracks (28-36) are never a stage's: they take their choice whatever the battle's state
     if (!g_active || ctx.esi != g_stage_track) {
         MusicLayersPlay({}, false);   // the battle's layered track, if one played, is over
@@ -622,6 +731,7 @@ bool BattleMusicPath(X86Context& ctx) {
         g_logged_play = true;
         LOGI("battle music: playing %s: %s (stage's track %u)", g_now.group.c_str(), g_now.label.c_str(), g_stage_track);
     }
+    g_sounding = g_now.key;
     return Play(ctx, g_now, true);
 }
 
@@ -641,9 +751,13 @@ void Dw3BattleMusicStart(X86Context& ctx, uint8_t* base) {
     using namespace dw3;
     g_battle_started = true;
     uint32_t track = ::kernel::R32(ctx.esp), map = ::kernel::G<uint8_t>(kMap);
-    std::string key = map < kMaps && !g_map[map].empty() ? g_map[map] : g_all;
-    const char* from = map < kMaps && !g_map[map].empty() ? "this stage's choice" : "All battles";
+    std::string key = map < kMaps ? g_map[map] : std::string();
+    const char* from = "this stage's choice";
+    if (key.empty()) key = ThemeChoice(track), from = "its theme's choice";
+    if (key.empty()) key = g_all, from = "All battles";
     std::lock_guard<std::mutex> lock(g_mutex);
+    g_stage_own = key == "stage";
+    g_stage_track = track;
     g_active = g_seen = g_logged_play = false;
     std::string name = MapName(map);
     if (key.empty() || key == "stage") {
@@ -659,8 +773,28 @@ void Dw3BattleMusicStart(X86Context& ctx, uint8_t* base) {
         return;
     }
     g_now = *t;
-    g_stage_track = track;
     g_active = true;
     LOGI("battle music: map %u (%s), %s: %s: %s (in place of track %u%s)", map, name.c_str(), from, t->group.c_str(),
          t->label.c_str(), track, t->dw3 < 0 ? ("; " + t->file.string() + ", loop block " + std::to_string(t->loop)).c_str() : "");
+}
+
+// [[hook]] at 0xC5751, the event action "play music" about to queue its track ([esp]): true: not queued, the battle's
+// chosen track plays on. Only while that one is playing: another already on (the option just turned on) can still change.
+// Nor is a theme queued whose choice is the very track playing: it would only start again
+bool Dw3BattleMusicEvent(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    using namespace dw3;
+    constexpr uint32_t kPlaying = 0x2184F0, kQueueState = 0x2747DC;   // the queue: 1 fading out, 2 about to play
+    const uint32_t track = ::kernel::R32(ctx.esp), queue = ::kernel::R32(kQueueState);
+    std::lock_guard<std::mutex> lock(g_mutex);
+    const uint32_t playing = ::kernel::R32(kPlaying);
+    const bool settled = queue != 1 && queue != 2;
+    const bool keep = g_active && g_keep && playing == g_stage_track && settled;
+    const bool stage = track == g_stage_track;
+    const std::string choice = stage && g_active ? g_now.key : stage && g_stage_own ? std::string() : ThemeChoice(track);
+    const bool same = !choice.empty() && settled && playing == g_sounding_track && choice == g_sounding;
+    if (g_active || !choice.empty())
+        LOGI("battle music: an event asks for track %u: %s", track,
+             keep ? "the chosen music plays on" : same ? "its choice is playing already" : "it plays");
+    return keep || same;
 }

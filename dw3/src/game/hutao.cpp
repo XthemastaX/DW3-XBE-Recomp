@@ -71,6 +71,9 @@ bool RaidenLongName(uint32_t text);
 void ZiluanWeaponNames(int player);   // src/game/ziluan.cpp: the same for Cao Cao's Ziluan costume
 void ZiluanWeaponGrid(int player);
 bool ZiluanLongName(uint32_t text);
+void GuinaifenWeaponNames(int player);   // src/game/guinaifen.cpp: the same for Ma Chao's costume
+void GuinaifenWeaponGrid(int player);
+bool GuinaifenLongName(uint32_t text);
 }
 
 namespace {
@@ -851,6 +854,7 @@ void Dw3HuTaoNamesPage(X86Context& ctx, uint8_t* base) {
     dw3::KafkaWeaponNames(dw3::EquipPagePlayer());
     dw3::RaidenWeaponNames(dw3::EquipPagePlayer());
     dw3::ZiluanWeaponNames(dw3::EquipPagePlayer());
+    dw3::GuinaifenWeaponNames(dw3::EquipPagePlayer());
 }
 // [[hook]] at 0x2D1A0, the detail panel's draw ([esp] its return address): the preparation's and the choose-again
 // screen's; the others are the Database's, his own names
@@ -862,6 +866,7 @@ void Dw3HuTaoNamesPanel(X86Context& ctx, uint8_t* base) {
     dw3::KafkaWeaponNames(from == 0x2FD9C ? dw3::EquipPagePlayer() : from == 0x7A53F ? dw3::DropPicker() : -1);
     dw3::RaidenWeaponNames(from == 0x2FD9C ? dw3::EquipPagePlayer() : from == 0x7A53F ? dw3::DropPicker() : -1);
     dw3::ZiluanWeaponNames(from == 0x2FD9C ? dw3::EquipPagePlayer() : from == 0x7A53F ? dw3::DropPicker() : -1);
+    dw3::GuinaifenWeaponNames(from == 0x2FD9C ? dw3::EquipPagePlayer() : from == 0x7A53F ? dw3::DropPicker() : -1);
 }
 // [[hook]] at 0x24290, the weapon grid's draw: the same screens
 void Dw3HuTaoNamesGrid(X86Context& ctx, uint8_t* base) {
@@ -872,6 +877,7 @@ void Dw3HuTaoNamesGrid(X86Context& ctx, uint8_t* base) {
     dw3::KafkaWeaponGrid(from == 0x2FDBF ? dw3::EquipPagePlayer() : from == 0x7A53A ? dw3::DropPicker() : -1);
     dw3::RaidenWeaponGrid(from == 0x2FDBF ? dw3::EquipPagePlayer() : from == 0x7A53A ? dw3::DropPicker() : -1);
     dw3::ZiluanWeaponGrid(from == 0x2FDBF ? dw3::EquipPagePlayer() : from == 0x7A53A ? dw3::DropPicker() : -1);
+    dw3::GuinaifenWeaponGrid(from == 0x2FDBF ? dw3::EquipPagePlayer() : from == 0x7A53A ? dw3::DropPicker() : -1);
 }
 // [[hook]] at 0x7CC40, the weapon box's fill
 void Dw3HuTaoNamesBox(X86Context& ctx, uint8_t* base) {
@@ -880,12 +886,13 @@ void Dw3HuTaoNamesBox(X86Context& ctx, uint8_t* base) {
     dw3::KafkaWeaponNames(dw3::DropPicker());
     dw3::RaidenWeaponNames(dw3::DropPicker());
     dw3::ZiluanWeaponNames(dw3::DropPicker());
+    dw3::GuinaifenWeaponNames(dw3::DropPicker());
 }
 namespace {
 void LongNameTake(X86Context& ctx, int alpha) {
     using namespace dw3;
     const uint32_t text = R32(ctx.esp + 0x10);
-    if (!text || (text != g_staff_str[2] && !KafkaLongName(text) && !RaidenLongName(text) && !ZiluanLongName(text)) || !LongBuffer()) return;
+    if (!text || (text != g_staff_str[2] && !KafkaLongName(text) && !RaidenLongName(text) && !ZiluanLongName(text) && !GuinaifenLongName(text)) || !LongBuffer()) return;
     // 0x80030's arguments back from what it stored: size, line height, width, height, x, y, depth; then the colour
     const uint32_t x = R32(0x406668), y = R32(0x404838);
     const uint32_t box[8] = {R32(0x404820), R32(0x404848), R32(0x404824) - x, R32(0x404830) - y,

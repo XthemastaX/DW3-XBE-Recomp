@@ -46,6 +46,8 @@ std::filesystem::path XlRunanFile(const char* name);   // src/game/lang_german.c
 #include "game/code_mods.h"
 #include "game/data_mods.h"
 #include "game/xl_bodyguards.h"
+#include "kernel/disc.h"
+#include "kernel/kernel.h"
 #include "kernel/memory.h"
 #include "xbe/xbe.h"
 #include "xdk/hle.h"
@@ -80,6 +82,9 @@ size_t LingQiFilter(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t 
 void DongBaiLoad();                             // dongbai.cpp
 size_t DongBaiLineRead(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, size_t got);
 size_t DongBaiFilter(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, size_t got);
+void GuinaifenLoad();                           // guinaifen.cpp
+size_t GuinaifenLineRead(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, size_t got);
+size_t GuinaifenFilter(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, size_t got);
 size_t RaidenLineRead(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, size_t got);
 size_t RaidenFilter(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, size_t got);
 size_t KafkaLineRead(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, size_t got);
@@ -552,8 +557,8 @@ size_t Filter(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, 
                                                                        : nullptr;
     if (!runs)   // Nu Wa's WO2 voices (pv.bns, fv2.xwb), Ziluan's and Hu Tao's (pv.bns)
         return Wo2NuWaFilter(xbox, pos, buf, want,   // (last: her fv2.xwb clips follow Kafka's)
-                             KafkaFilter(xbox, pos, buf, want, DongBaiFilter(xbox, pos, buf, want, LingQiFilter(xbox, pos, buf, want, RaidenFilter(xbox, pos, buf, want,   // (hers follow Hu Tao's in fv1.xwb, Lu Ling Qi's hers, Dong Bai's those)
-                             HuTaoFilter(xbox, pos, buf, want, ZiluanFilter(xbox, pos, buf, want, got)))))));
+                             KafkaFilter(xbox, pos, buf, want, GuinaifenFilter(xbox, pos, buf, want, DongBaiFilter(xbox, pos, buf, want, LingQiFilter(xbox, pos, buf, want, RaidenFilter(xbox, pos, buf, want,   // (hers follow Hu Tao's in fv1.xwb, Lu Ling Qi's hers, Dong Bai's those, then the Ma Chao costume's)
+                             HuTaoFilter(xbox, pos, buf, want, ZiluanFilter(xbox, pos, buf, want, got))))))));
     size_t valid = got;
     auto lay = [&](const Run& r) {
         uint64_t lo = std::max<uint64_t>(r.at, pos), hi = std::min<uint64_t>(r.at + r.xl.size(), pos + want);
@@ -604,6 +609,7 @@ size_t Filter(const std::string& xbox, uint64_t pos, uint8_t* buf, size_t want, 
     if (runs == &g_ovl.voice || runs == &g_ovl.voice_jp) valid = RaidenLineRead(xbox, pos, buf, want, valid);
     if (runs == &g_ovl.voice || runs == &g_ovl.voice_jp) valid = LingQiLineRead(xbox, pos, buf, want, valid);
     if (runs == &g_ovl.voice || runs == &g_ovl.voice_jp) valid = DongBaiLineRead(xbox, pos, buf, want, valid);
+    if (runs == &g_ovl.voice || runs == &g_ovl.voice_jp) valid = GuinaifenLineRead(xbox, pos, buf, want, valid);
     return valid;
 }
 
@@ -910,6 +916,19 @@ std::string GameCodeConfig(const std::vector<uint8_t>& xbe) {
 }
 // XL's Xtreme mode (XL content on and XTREME chosen): XL's stages
 bool XlXtreme() { return g_xl && g_xtreme; }
+
+// linkdataUS.bns read from outside the game: the stock archive's bytes at a place, how many there were
+size_t LinkRaw(uint64_t at, uint8_t* out, uint32_t bytes) {
+    if (const std::string host = ::kernel::ResolvePath("d:\\media\\linkdataUS.bns", 0); !host.empty()) {
+        std::ifstream f(host, std::ios::binary);
+        if (!f || !f.seekg(std::streamoff(at))) return 0;
+        f.read(reinterpret_cast<char*>(out), bytes);
+        return size_t(f.gcount());
+    }
+    const ::kernel::Disc* disc = ::kernel::MountedDisc();
+    const ::kernel::Disc::Entry* e = disc ? disc->Find("media\\linkdataUS.bns") : nullptr;
+    return e && !e->dir ? disc->Read(*e, at, out, bytes) : 0;
+}
 // the German pack's XL files served (its xl\text.ovl made for this overlay): its challenges.bin may point there
 bool GermanXlText() {
     const Overlay::Pal* p = PalNow();
@@ -996,6 +1015,7 @@ void XlLoaded() {
     RaidenLoad();
     LingQiLoad();
     DongBaiLoad();
+    GuinaifenLoad();
     XlFifthLoad();
     DataModsLoad();   // the player's data mods last: a mod's file wins over the port's own (data_mods.cpp)
     Apply(g_xl, g_xtreme, false);
@@ -1031,7 +1051,7 @@ void XlSetXtreme(bool xtreme) {
 // Versus Mode is the base game's (the user, 12 Nov): ORIGINAL from its orb to the main menu's return, the mode
 // before it given back then
 void XlVersus(bool on) {
-    if (on == g_versus) return;
+    if (on == g_versus || !XlInstalled()) return;
     g_versus = on;
     if (on) g_versus_xtreme = g_xtreme;
     LOGI("xl: %s", on ? "Versus Mode: ORIGINAL until the main menu" : "back from Versus Mode");
@@ -1077,6 +1097,26 @@ uint32_t RunBar(X86Context& ctx, const std::vector<uint8_t>& picture, uint32_t c
     ConvertBar(ctx, g_bar.original);
     return r;
 }
+
+int g_bar_row = -1;   // the row the bar begins on, -1 the game's own (the bottom one)
+
+// the bar with a picture of the port's own, 288x96 4-bit pixels and their 16 colours, beginning on `row`: 0 the top row
+// chosen, 1 the bottom one, -1 cancelled, -2 left idle, -3 no bar to show it in
+int AskBar(X86Context& ctx, const std::vector<uint8_t>& pixels, const uint8_t (&colours)[16][4], int row, uint32_t cancel) {
+    constexpr size_t kPixelsAt = 0x40, kPixels = 288 * 96 / 2;   // in the game's own file: after its two headers, then the colours
+    std::vector<uint8_t> file = g_bar.original;
+    if (!g_bar.seen || pixels.size() != kPixels || file.size() != kPixelsAt + kPixels + sizeof(colours)) {
+        LOGW("menu bar: %zu bytes for a picture of %zu, not shown", pixels.size(), file.size());
+        return -3;
+    }
+    std::memcpy(&file[kPixelsAt], pixels.data(), kPixels);
+    std::memcpy(&file[kPixelsAt + kPixels], colours, sizeof(colours));
+    g_bar_row = row;
+    const uint32_t r = RunBar(ctx, file, cancel);
+    g_bar_row = -1;
+    return r == 3 ? -2 : ::kernel::R32(cancel) ? -1 : r == 4 ? 0 : 1;
+}
+int VersusAsk(X86Context& ctx, uint32_t cancel);   // guard_versus.cpp: which match for three or four, as AskBar -1, -2, or 0
 
 // the notice (the user's wording, 11-09, after XL's own "In order to play the Original Scenarios" one)
 constexpr const char* kSevenNotice = "In order to play the Xtreme Scenarios, one of the Other characters must be "
@@ -1149,11 +1189,21 @@ void Dw3XlMainMenuEnter(X86Context& ctx, uint8_t* base) {
     dw3::XlVersus(false);
 }
 
+// [[hook]] at 0x9738A, the two-choice bar begins, edi its row
+void Dw3BarFirstRow(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    if (dw3::g_bar_row >= 0) ctx.edi = uint32_t(dw3::g_bar_row);
+}
+
+// (in an install without XL too, for the Versus Mode question)
 bool Dw3XtremeSelect(X86Context& ctx, uint8_t* base) {
     (void)base;
     uint32_t state = ctx.esi;
     dw3::xlbg::SetWarriorMode(false);
     if (state == 9) {   // Versus Mode: the base game's (the orb table at 0x23C640)
+        const int asked = dw3::VersusAsk(ctx, ctx.esp + 8);
+        if (asked == -2) ctx.esi = 3;   // left idle, as below
+        if (asked < 0) return true;
         dw3::XlVersus(true);
         return false;
     }

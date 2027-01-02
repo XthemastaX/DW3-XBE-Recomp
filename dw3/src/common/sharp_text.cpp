@@ -13,14 +13,19 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <future>
 #include <memory>
 #include <mutex>
+#include <string_view>
+#include <utility>
 #include <vector>
 
+#include "app/app.h"
 #include "common/settings_ui.h"
 #include "core/log.h"
+#include "game/own_pictures.h"
 #include "gpu/texture.h"
 
 #pragma comment(lib, "gdi32")
@@ -183,20 +188,14 @@ struct Source {
     uint64_t sig = 0;
     uint32_t colour = 0;   // BGR
     std::vector<uint8_t> alpha;
+    size_t shape = 0;      // alpha's hash
 };
 
-// the sheet drawn anew; null when it is not the letter font (most letters must match)
-std::shared_ptr<gpu::OverlayImage> Make(const Source& s, int k) {
+// a letter of the sheet: Windows' (1), or the game's own to be traced (2); 0: nothing in the cell. Draw: k x k dots a pixel
+struct Cells {
     Letters letters;
-    const int side = kSheet * k;
-    auto img = std::make_shared<gpu::OverlayImage>();
-    img->width = img->height = uint32_t(side);
-    img->format = s.format, img->gw = img->gh = kSheet, img->guest_sig = s.sig, img->cells = true;
-    auto& px = img->levels.emplace_back(size_t(side) * side * 4);
-    for (size_t i = 0; i < px.size(); i += 4) px[i] = uint8_t(s.colour), px[i + 1] = uint8_t(s.colour >> 8), px[i + 2] = uint8_t(s.colour >> 16);
-    int matched = 0, traced = 0;
-    std::vector<float> cell(kW * kH), small, big;
-    for (int n = 0; n < (kSheet / kH) * (kSheet / kW); n++) {
+    std::vector<float> cell = std::vector<float>(size_t(kW * kH)), small;
+    int Read(const Source& s, int n) {
         const int cx = n % (kSheet / kW) * kW, cy = n / (kSheet / kW) * kH, letter = n + 0x20 - kFirst;
         float ink = 0;
         for (int y = 0; y < kH; y++)
@@ -204,27 +203,133 @@ std::shared_ptr<gpu::OverlayImage> Make(const Source& s, int k) {
                 const float a = float(s.alpha[size_t((cy + y) * kSheet + cx + x)]) / 255.0f;
                 cell[size_t(y * kW + x)] = a, ink += a * a;
             }
-        if (ink < 0.01f) continue;
-        bool arial = false;
+        if (ink < 0.01f) return 0;
         if (letter >= 0 && letter < kLetters && kPlace[letter].sx > 0) {
             const wchar_t ch = letter + kFirst < 0x80 ? wchar_t(letter + kFirst) : kPal[letter + kFirst - 0x80];
             if (letters.Load(ch)) {
                 letters.Draw(kPlace[letter], 1, small);
                 float off = 0;
                 for (size_t i = 0; i < small.size(); i++) off += (small[i] - cell[i]) * (small[i] - cell[i]);
-                arial = off < ink * 0.23f;
+                if (off < ink * 0.23f) return 1;
             }
         }
-        if (arial) letters.Draw(kPlace[letter], k, big), matched += letter < kAscii;
-        else Trace(cell.data(), k, big), traced++;
+        return 2;
+    }
+    int Draw(const Source& s, int n, int k, std::vector<float>& big) {
+        const int got = Read(s, n);
+        if (got == 1) letters.Draw(kPlace[n + 0x20 - kFirst], k, big);
+        else if (got) Trace(cell.data(), k, big);
+        return got;
+    }
+};
+
+// whether a sheet is the letter font, most of its letters being Arial's: scenes have other pictures of its size in one
+// colour. Each shape looked at once
+std::mutex g_seen_lock;
+std::vector<std::pair<size_t, bool>> g_seen;
+const bool* Seen(size_t shape) {   // (g_seen_lock held)
+    for (const auto& [was, font] : g_seen)
+        if (was == shape) return &font;
+    return nullptr;
+}
+bool NotTheFont(const Source& s) {
+    std::lock_guard lock(g_seen_lock);
+    const bool* font = Seen(s.shape);
+    return font && !*font;
+}
+bool IsFont(const Source& s) {
+    {
+        std::lock_guard lock(g_seen_lock);
+        if (const bool* font = Seen(s.shape)) return *font;
+    }
+    Cells cells;
+    int matched = 0;
+    for (int n = 0; n < kAscii + 1 && matched < 50; n++) matched += cells.Read(s, n) == 1;
+    std::lock_guard lock(g_seen_lock);
+    if (!Seen(s.shape)) g_seen.emplace_back(s.shape, matched >= 50);
+    return matched >= 50;
+}
+
+// the sheet drawn anew; null when it is not the letter font
+std::shared_ptr<gpu::OverlayImage> Make(const Source& s, int k) {
+    if (!IsFont(s)) return nullptr;
+    Cells cells;
+    const int side = kSheet * k;
+    auto img = std::make_shared<gpu::OverlayImage>();
+    img->width = img->height = uint32_t(side);
+    img->format = s.format, img->gw = img->gh = kSheet, img->guest_sig = s.sig, img->cells = true;
+    auto& px = img->levels.emplace_back(size_t(side) * side * 4);
+    for (size_t i = 0; i < px.size(); i += 4) px[i] = uint8_t(s.colour), px[i + 1] = uint8_t(s.colour >> 8), px[i + 2] = uint8_t(s.colour >> 16);
+    int matched = 0, traced = 0;
+    std::vector<float> big;
+    for (int n = 0; n < (kSheet / kH) * (kSheet / kW); n++) {
+        const int cx = n % (kSheet / kW) * kW, cy = n / (kSheet / kW) * kH;
+        const int got = cells.Draw(s, n, k, big);
+        if (!got) continue;
+        if (got == 1) matched += n + 0x20 - kFirst < kAscii;
+        else traced++;
         for (int y = 0; y < kH * k; y++)
             for (int x = 0; x < kW * k; x++)
                 px[(size_t(cy * k + y) * side + size_t(cx * k + x)) * 4 + 3] = uint8_t(big[size_t(y * kW * k + x)] * 255.0f + 0.5f);
     }
-    if (matched < 50) return nullptr;
     LOGI("sharp text: the letter font at %d times its size, %d of its letters in Arial, %d signs traced", k, matched, traced);
     return img;
 }
+
+// The letters' outlines, for the movies' subtitles (subtitle_outline.cpp): every dot as dark as its distance from the
+// letter has it, so the edge is round and even. The letters kFine times finer than the picture, a dot's distance to the
+// nearest of their dots: down each column first, then across the columns in reach. Null when it is not the letter font
+std::shared_ptr<gpu::OverlayImage> MakeOutlines(const Source& s, int k) {
+    if (!IsFont(s)) return nullptr;
+    constexpr int kFine = 4, kCells = (kSheet / kH) * (kSheet / kW);
+    constexpr float kRadius = 2.3f, kFar = 1e6f;
+    static_assert(kCells <= int(kOutlineCells));
+    Cells cells;
+    const int K = k * kFine, w = int(kOutlineCellW) * k, h = int(kOutlineCellH) * k, W = w * kFine, margin = int(kOutlineMargin) * K;
+    const int reach = int((kRadius + 1) * float(K));
+    auto img = std::make_shared<gpu::OverlayImage>();
+    img->width = kOutlineW * uint32_t(k), img->height = kOutlineH * uint32_t(k);
+    img->format = 0x0B, img->gw = kOutlineW, img->gh = kOutlineH, img->cells = true;
+    auto& px = img->levels.emplace_back(size_t(img->width) * img->height * 4);
+    std::vector<float> big, down(size_t(W) * h);
+    std::vector<int> column;
+    for (int n = 0; n < kCells; n++) {
+        if (!cells.Draw(s, n, K, big)) continue;
+        std::fill(down.begin(), down.end(), kFar);
+        for (int x = 0; x < kW * K; x++) {
+            column.clear();
+            for (int y = 0; y < kH * K; y++)
+                if (big[size_t(y * kW * K + x)] >= 0.5f) column.push_back(y + margin);
+            if (column.empty()) continue;
+            size_t next = 0;
+            for (int y = 0; y < h; y++) {
+                const float mid = (float(y) + 0.5f) * kFine - 0.5f;
+                while (next < column.size() && float(column[next]) < mid) next++;
+                float d = kFar;
+                if (next < column.size()) d = float(column[next]) - mid;
+                if (next) d = std::min(d, mid - float(column[next - 1]));
+                down[size_t(y) * W + size_t(x + margin)] = d * d;
+            }
+        }
+        uint8_t* out = &px[(size_t(n / int(kOutlineAcross) * h) * img->width + size_t(n % int(kOutlineAcross) * w)) * 4];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                const float mid = (float(x) + 0.5f) * kFine - 0.5f;
+                const float* row = &down[size_t(y) * W];
+                float best = kFar;
+                for (int i = std::max(0, int(mid) - reach), end = std::min(W, int(mid) + reach + 2); i < end; i++) {
+                    const float dx = float(i) - mid;
+                    best = std::min(best, row[i] + dx * dx);
+                }
+                const float d = (std::sqrt(best) - 0.5f) / float(K);   // (to the edge of that dot, in the sheet's pixels)
+                out[(size_t(y) * img->width + size_t(x)) * 4 + 3] = uint8_t(std::clamp((kRadius - d) * float(k) + 0.5f, 0.0f, 1.0f) * 255.0f + 0.5f);
+            }
+    }
+    return img;
+}
+
+// dots of a sheet for a pixel of the console's 480 lines: as many as the picture is drawn with, more would shimmer
+int Dots() { return std::clamp((GetSystemMetrics(SM_CYSCREEN) * int(app::Get().render_percent) / 100 + 479) / 480, 2, 8); }
 
 bool g_on = false;
 std::mutex g_lock;
@@ -234,13 +339,14 @@ std::future<void> g_work;
 // the last sheet drawn and what it was drawn from (g_work's, or read once that is over): the game loads the same font
 // again with each scene
 struct Made {
+    int k = 0;
     uint32_t colour = 0;
     std::vector<uint8_t> alpha;
     std::shared_ptr<const gpu::OverlayImage> img;
 } g_made;
 
 bool Again(const Source& s) {
-    if (!g_made.img || g_made.colour != s.colour || g_made.alpha != s.alpha) return false;
+    if (!g_made.img || g_made.k != Dots() || g_made.colour != s.colour || g_made.alpha != s.alpha) return false;
     if (g_made.img->guest_sig != s.sig) {
         auto img = std::make_shared<gpu::OverlayImage>(*g_made.img);
         img->guest_sig = s.sig;
@@ -258,19 +364,48 @@ void Refresh() {
     if (!g_on || g_sheets.empty()) return;
     std::vector<Source> fresh;
     for (const Source& s : g_sheets) {
+        if (NotTheFont(s)) continue;
         g_shown.push_back(s.data);
         if (!Again(s)) fresh.push_back(s);
     }
     if (fresh.empty()) return;
     g_work = std::async(std::launch::async, [sheets = std::move(fresh)] {
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-        // a dot of the sheet for each of the screen's, more would shimmer: the console's picture is 480 lines
-        const int k = std::clamp((GetSystemMetrics(SM_CYSCREEN) + 479) / 480, 2, 8);
+        const int k = Dots();
         for (const Source& s : sheets)
             if (auto img = Make(s, k)) {
-                g_made = {s.colour, s.alpha, img};
+                g_made = {k, s.colour, s.alpha, img};
                 gpu::SetOverlay(s.data, std::move(img));
             }
+    });
+}
+
+// the outlines last drawn, and those being drawn (g_lock, but for the work itself)
+size_t g_outlined = 0, g_outlining = 0;   // the shape of the font they are of
+int g_outlined_k = 0, g_outlining_k = 0;
+std::future<std::shared_ptr<gpu::OverlayImage>> g_outline_work;
+std::shared_ptr<gpu::OverlayImage> g_outlines;
+
+// (g_lock held) the work done since taken over, and begun for the font there now if it is another. The outlines there are
+// stay until then: a scene's other picture never takes them away
+void RefreshOutlines() {
+    if (g_outline_work.valid()) {
+        if (g_outline_work.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+        if (auto img = g_outline_work.get()) g_outlines = std::move(img), g_outlined = g_outlining, g_outlined_k = g_outlining_k;
+    }
+    if (!g_on) return;
+    const auto it = std::find_if(g_sheets.rbegin(), g_sheets.rend(), [](const Source& o) { return !NotTheFont(o); });
+    if (it == g_sheets.rend()) return;
+    const int k = Dots();
+    if (g_outlines && g_outlined_k == k && g_outlined == it->shape) return;
+    g_outlining = it->shape, g_outlining_k = k;
+    g_outline_work = std::async(std::launch::async, [s = *it, k] {
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+        const ULONGLONG from = GetTickCount64();
+        auto img = MakeOutlines(s, k);
+        if (img) LOGI("sharp text: the letters' outlines at %d times their size, %llu ms", k, GetTickCount64() - from);
+        else LOGI("sharp text: a picture of the letter font's size that is not the font, left alone");
+        return img;
     });
 }
 
@@ -281,6 +416,13 @@ void SharpTextApply() {
     SharpNamesApply(g_on);
     std::lock_guard lock(g_lock);
     Refresh();
+    RefreshOutlines();
+}
+// the letters' outlines (subtitle_outline.cpp), null while there are none
+std::shared_ptr<gpu::OverlayImage> SharpOutlines() {
+    std::lock_guard lock(g_lock);
+    RefreshOutlines();
+    return g_outlines;
 }
 
 // a texture's pixels (BGRA) on their way to the graphics card, the render thread's: the font's sheet kept, and drawn
@@ -306,6 +448,7 @@ void SharpTextDecoded(const gpu::TextureDesc& d, const std::vector<uint8_t>& px,
     if (!font && it == g_sheets.end()) return;
     if (font) {
         s.sig = gpu::OverlaySig(d.data);
+        s.shape = std::hash<std::string_view>{}({reinterpret_cast<const char*>(s.alpha.data()), s.alpha.size()});
         if (it != g_sheets.end() && it->alpha == s.alpha && it->colour == s.colour && it->sig == s.sig) return;
         if (it != g_sheets.end()) *it = std::move(s);
         else g_sheets.push_back(std::move(s));
@@ -313,6 +456,7 @@ void SharpTextDecoded(const gpu::TextureDesc& d, const std::vector<uint8_t>& px,
         g_sheets.erase(it);   // another texture in the font's place
     }
     Refresh();
+    RefreshOutlines();
 }
 
 }  // namespace dw3

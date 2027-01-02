@@ -10,6 +10,7 @@
 #include "xdk/hle.h"
 
 void XlNoviceMessage(uint32_t lines, uint32_t id);   // src/game/xl_novice.cpp
+namespace dw3 { void GuardChiBiMessage(uint32_t lines, uint32_t id); }   // src/game/guard_versus.cpp
 
 namespace {
 constexpr uint32_t kBank = 0x587B70, kLines = 0x587B78, kStage = 0x4117A5, kMode = 0x411928;
@@ -28,6 +29,7 @@ bool Dw3BattleMsgGuard(X86Context& ctx, uint8_t* base) {
     uint32_t text = id < 0x1000 ? ::kernel::R32(kLines + 4 * id) : 0;
     if (id < count && text) {
         if (type == 1) XlNoviceMessage(kLines, id);   // Novice's "treasure chest"
+        if (type == 1) dw3::GuardChiBiMessage(kLines, id);   // Chi Bi's "Defeat 20", for the four
         return false;
     }
     bool seen = false;

@@ -1,4 +1,4 @@
-// Bodyguards as strong as their player (a mod, 25 Dec 2026).
+// Bodyguards as strong as their player (a mod, 25 Dec 2026), and those a controller plays beat the enemy's commander.
 //
 // A hit (0x150B0: attacker [ebp + 8], target esi) asks 0x14BA0 for its strength, (attack +0x25A / defence +0x25B) squared,
 // and at 0.5 or less it staggers no one (0x1585A). The enemy officers' defence is made from player 1's attack (0xC67A0,
@@ -7,6 +7,9 @@
 // no less attack and defence than his player. What else the hit code gives players alone he gets too: whole damage on
 // officers (0x14C9F halves it), and less damage while little life is left (0x15262).
 // His mark as no player (+0x242) stays: far more than hits hangs on it.
+//
+// An enemy commander (+0x242 = 2 on side 1) keeps 100 life against everyone but the players (0x15432). A bodyguard played
+// by a person counts as one there, with this mod or without.
 #include <algorithm>
 #include <cstdint>
 #include <iterator>
@@ -17,7 +20,11 @@
 #include "xdk/hle.h"
 
 namespace dw3 {
-uint32_t g_guard_strength = 0;       // 0 off, 2 the Warrior bodyguards always
+bool& GuardPlayers();                // guard_players.cpp
+bool GuardSteered(uint32_t unit);
+uint32_t GuardWeapon(uint32_t unit); // guard_npc.cpp
+bool GuardPartner(uint32_t unit);    // guard_versus.cpp: of a team in Versus Mode, all of them as its players
+uint32_t g_guard_strength = 0;       // 0 off, 1 those a controller plays, 2 the Warrior bodyguards always
 uint32_t& GuardStrength() { return g_guard_strength; }
 }
 
@@ -33,16 +40,19 @@ constexpr uint32_t kStatMost = 250;
 bool Bodyguard(uint32_t u) {
     return u && G<uint8_t>(u + 0x242) == 1 && uint8_t(G<uint8_t>(u + 0x248) - 0x48) < 2 && G<uint16_t>(kMode) != kVersus;
 }
+bool Played(uint32_t u) { return dw3::GuardPlayers() && Bodyguard(u) && dw3::GuardSteered(u); }
 bool Strong(uint32_t u) {
     if (!dw3::g_guard_strength || !Bodyguard(u)) return false;
+    if (Played(u)) return true;
     return dw3::g_guard_strength == 2 && G<uint8_t>(kPlayers + (G<uint8_t>(u + 0x248) - 0x48u) * kPlayerStride + kWarrior) == 1;
 }
 
 // the attack a player gets with the unit's weapon (0xE7780)
 uint32_t WeaponBonus(uint32_t u) {
-    uint32_t w = G<uint8_t>(u + 0x257);
+    uint32_t w = dw3::GuardWeapon(u);
     if (w == 0xFF) return 0;
-    if (w >= 0xAB) return G<uint8_t>(0x268188 + (w - 0xAB) * 0x38 + 0x33);
+    const uint32_t soldiers = R32(0x24B77) == 0x64000B ? 0xAB : 0x82;   // their bow and crossbow, after XL's 5th weapons or not
+    if (w >= soldiers) return G<uint8_t>(0x268188 + (w - soldiers) * 0x38 + 0x33);
     if (w >= 0x59) w = G<uint8_t>(0x268C0A + (w - 0x59) * 0x10);
     return w < 0x59 ? G<uint8_t>(0x266E10 + w * 0x38 + 0x33) : 0;
 }
@@ -94,10 +104,18 @@ void Dw3GuardStrengthBack(X86Context& ctx, uint8_t* base) {
 // [[hook]] at 0x14C9F, half the damage on an officer unless the attacker edi is a player; on_true 0x14CC7
 bool Dw3GuardWholeDamage(X86Context& ctx, uint8_t* base) {
     (void)base;
-    return Strong(ctx.edi);
+    return Strong(ctx.edi) || dw3::GuardPartner(ctx.edi);
 }
 // [[hook]] at 0x15262, less damage for a player with little life left (target esi); on_true 0x15266
 bool Dw3GuardLastLife(X86Context& ctx, uint8_t* base) {
     (void)base;
-    return Strong(ctx.esi);
+    return Strong(ctx.esi) || dw3::GuardPartner(ctx.esi);
+}
+// [[hook]] at 0x15432, the commander's last 100 life (attacker edx, target esi); on_true 0x1547F: as from a player
+bool Dw3GuardCommander(X86Context& ctx, uint8_t* base) {
+    (void)base;
+    if (!Played(ctx.edx)) return false;
+    if (G<uint8_t>(ctx.esi + 0x242) == 2 && G<uint8_t>(ctx.esi + 0x244) == 1 && G<int16_t>(ctx.esi + 0x22C) <= int32_t(ctx.edi))
+        LOGI("bodyguard players: %08X beats the commander %08X", ctx.edx, ctx.esi);
+    return true;
 }

@@ -25,6 +25,7 @@
 #include <toml++/toml.hpp>
 
 #include "app/app.h"
+#include "common/search_box.h"
 #include "common/settings_ui.h"
 #include "core/log.h"
 #include "game/cpu_costumes.h"
@@ -33,6 +34,9 @@
 #include "xdk/hle.h"
 
 namespace dw3 {
+bool JoinHolds(uint32_t p);   // guard_join.cpp: player p's Warrior was picked by who plays it
+bool ChallengeMate(uint32_t p);   // guard_challenge.cpp: the same in a challenge
+bool GuardTeams();   // guard_versus.cpp: the same in Versus Mode
 bool XlTacticsInstalled(int k);   // src/game/xl_costume.cpp
 bool& Wo2NuWaOn();
 bool& Dw2LuBuOn();
@@ -46,6 +50,8 @@ bool& LingQiOn(int host);
 bool LingQiInstalled(int host);   // src/game/lingqi.cpp: host 0 Lu Bu, 1 Lu Xun
 bool& DongBaiOn();   // src/game/dongbai.cpp
 bool DongBaiInstalled(int look);
+bool& GuinaifenOn();   // src/game/guinaifen.cpp
+bool GuinaifenInstalled();
 extern bool g_tactics_enemy;   // src/game/xl_costume_select.cpp: this battle's enemy is the Tactics Lu Bu
 
 namespace {
@@ -101,6 +107,7 @@ const char* ModelName(int c) {
            : c == 11 ? "Ziluan (DW3 Remastered)"
            : c == 30 ? "Kafka (Zenless Zone Zero x Honkai: Star Rail)"
            : c == 17 ? "Dong Bai (Dynasty Warriors 9)"
+           : c == 19 ? "Guinaifen (Honkai: Star Rail)"
            : c == 7  ? "Lu Ling Qi (Dynasty Tactics 2)"
            : c == 12 ? "Dynasty Warriors 2"
            : c == 40 ? "Warriors Orochi 2"
@@ -113,9 +120,9 @@ bool Offers(int c, int look) {   // the officer has such a look at all
 const char* Missing(int c, int look) {
     if (look == kCpuTactics) return XlTacticsInstalled(c - 12) ? nullptr : "Xtreme Legends files not installed";
     if (!CpuIsModel(look)) return nullptr;
-    const bool in = c == 7 ? LingQiInstalled(1) : c == 17 ? DongBaiInstalled(look == kCpuModel2) : look == kCpuModel2 ? (c == 12 ? LingQiInstalled(0) : c == 40 ? Wo2NuWaSecondInstalled() : HuTaoAltInstalled()) : c == 0 ? HuTaoInstalled() : c == 1 ? RaidenInstalled() : c == 11 ? ZiluanInstalled() : c == 12 ? Dw2LuBuInstalled() : c == 30 ? KafkaInstalled() : Wo2NuWaInstalled();
+    const bool in = c == 19 ? GuinaifenInstalled() : c == 7 ? LingQiInstalled(1) : c == 17 ? DongBaiInstalled(look == kCpuModel2) : look == kCpuModel2 ? (c == 12 ? LingQiInstalled(0) : c == 40 ? Wo2NuWaSecondInstalled() : HuTaoAltInstalled()) : c == 0 ? HuTaoInstalled() : c == 1 ? RaidenInstalled() : c == 11 ? ZiluanInstalled() : c == 12 ? Dw2LuBuInstalled() : c == 30 ? KafkaInstalled() : Wo2NuWaInstalled();
     if (!in) return "pack not installed";
-    const bool on = c == 7 ? LingQiOn(1) : c == 17 ? DongBaiOn() : c == 0 ? HuTaoOn() : c == 1 ? RaidenOn() : c == 11 ? ZiluanOn() : c == 12 ? (look == kCpuModel2 ? LingQiOn(0) : Dw2LuBuOn()) : c == 30 ? KafkaOn() : Wo2NuWaOn();
+    const bool on = c == 19 ? GuinaifenOn() : c == 7 ? LingQiOn(1) : c == 17 ? DongBaiOn() : c == 0 ? HuTaoOn() : c == 1 ? RaidenOn() : c == 11 ? ZiluanOn() : c == 12 ? (look == kCpuModel2 ? LingQiOn(0) : Dw2LuBuOn()) : c == 30 ? KafkaOn() : Wo2NuWaOn();
     return on ? nullptr : "switched off in Character models";
 }
 std::string LookName(int c, int look) {
@@ -126,6 +133,18 @@ std::string LookName(int c, int look) {
     return "Default";
 }
 uint32_t Row(uint32_t c) { return 0x21B140 + 0x120 * c; }
+// player p's Warrior bodyguard was picked on a character select, by who plays it (players 3 and 4): always worn as picked
+bool WarriorPicked(uint32_t p) { return GuardTeams() || JoinHolds(p) || ChallengeMate(p); }
+// one of them wears officer c's pack costume
+bool PickedModel(uint32_t c) {
+    for (uint32_t p = 0; p < 2; p++) {
+        const uint32_t pl = kPlayers + kPlayerSize * p;
+        if (G<uint8_t>(pl + 0x64) && G<uint8_t>(pl + 0x74) == 1 && G<uint8_t>(pl + 0x75) == c && WarriorPicked(p) && !(c == 12 && g_tactics_enemy) &&
+            (c == 12 ? G<uint8_t>(pl + 0x77) == 3 : G<uint8_t>(pl + 0x77) >= 2))   // (Lu Bu's 2 and 4 have no moves of their own)
+            return true;
+    }
+    return false;
+}
 }  // namespace
 
 bool& CpuCostumesOn() { return g_on; }
@@ -165,7 +184,7 @@ void CpuCostumesEnd() {
 }
 int CpuLook(uint32_t c) { return c < kOfficers ? g_now[c] : 0; }
 bool CpuModelMoves(uint32_t c, bool player_wears, bool players_setting) {
-    if (player_wears || !CpuIsModel(CpuLook(c))) return players_setting;
+    if (player_wears || !CpuIsModel(CpuLook(c)) || PickedModel(c)) return players_setting;
     LOGI("cpu costumes: %s in the costume, %s", kNames[c].name, g_moves_now ? "its own moves" : "the DW3 moves");
     return g_moves_now;
 }
@@ -212,12 +231,12 @@ bool CpuCostumeWarrior(uint32_t c) {
 
 // The Xbox's own Bodyguards page knows a Warrior bodyguard's two colours only (+0x77, saved with the character: record
 // +0x22), so with the Xbox's bodyguards a special costume chosen for the officer in the Mods window is the guard's too,
-// whichever colour the page has (the user, 25 Dec 2026). XL's pick has every costume: always as picked. The player's
-// field stays the game's: it is saved after the battle
+// whichever colour the page has (the user, 25 Dec 2026). XL's pick has every costume, and so has a
+// character select (WarriorPicked; X, 31 Dec 2026): always as picked. The player's field stays the game's: it is saved after the battle
 uint8_t WarriorCostume(uint32_t p) {
     const uint32_t pl = kPlayers + kPlayerSize * p, c = G<uint8_t>(pl + 0x75);
     const uint8_t picked = G<uint8_t>(pl + 0x77);
-    if (xlbg::System() || c >= kOfficers || (c == 12 && g_tactics_enemy)) return picked;
+    if (xlbg::System() || WarriorPicked(p) || c >= kOfficers || (c == 12 && g_tactics_enemy)) return picked;
     const int l = g_guard[c];
     return l == kCpuTactics ? 2 : l == kCpuModel ? (c == 12 ? 3 : 2) : l == kCpuModel2 ? (c == 12 ? 4 : 3) : picked;
 }
@@ -321,17 +340,30 @@ void CpuCostumesUi() {
                               "- you, the bodyguard and the CPU's copy all in different outfits: the CPU's copy wears yours,\n"
                               "- two officers that need it: the first one's only (yours before the bodyguard's).\n"
                               "The battle against the Tactics Lu Bu keeps its Lu Bu.");
+        static char typed[48] = "";
+        if (ImGui::IsWindowAppearing()) typed[0] = 0;
+        SearchBox("##search", "Search officers and costumes", typed, em * 20);
+        auto fits = [&](const Kingdom& k, int c) {   // by the officer, the kingdom or a costume there is for them
+            std::string all = std::string(kNames[c].name) + " " + k.name;
+            for (int l = 1; l < kCpuLooks; l++)
+                if (l != kCpuAlternate && Offers(c, l)) all += std::string(" ") + LookName(c, l);
+            return SearchHas(all, typed);
+        };
+        bool found = false;
         ImGui::BeginDisabled(!g_on);
         if (ImGui::BeginTable("##cpu_officers", 2,
                               ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit)) {
             ImGui::TableSetupColumn("Officer", ImGuiTableColumnFlags_WidthFixed, em * 11);
             ImGui::TableSetupColumn("Look", ImGuiTableColumnFlags_WidthStretch);
             for (const Kingdom& k : kKingdoms) {
+                if (std::none_of(k.officers, k.officers + k.count, [&](int c) { return fits(k, c); })) continue;
+                found = true;
                 ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
                 ImGui::TableNextColumn();
                 ImGui::TextUnformatted(k.name);
                 for (int i = 0; i < k.count; i++) {
                     const int c = k.officers[i];
+                    if (!fits(k, c)) continue;
                     ImGui::PushID(c);
                     ImGui::TableNextRow();
                     ImGui::TableNextColumn();
@@ -359,6 +391,11 @@ void CpuCostumesUi() {
                     }
                     ImGui::PopID();
                 }
+            }
+            if (!found) {
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::TextDisabled("Nothing found.");
             }
             ImGui::EndTable();
         }

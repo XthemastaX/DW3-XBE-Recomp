@@ -202,7 +202,9 @@ struct State {
     // takes its side, the first box that fits; min width (0: any) keeps a box to pieces at least that wide, max height
     // (0: any) to pieces at most that tall; the rest stay centred. A negative max height makes the box a block: every
     // piece in it moves down as one, by the shift of the box's own middle line, none stretched (a minimap: its picture
-    // and the dots on it)
+    // and the dots on it). Below -1 it is also the title's picture's height, negative: a tall piece of the block from the
+    // picture's top line, or to its last one, keeps to the screen's edge (0, rhw_copy_to) and stretches (a banner and what is laid over
+    // the picture above and below it)
     // an eighth value, when above 0, keeps a box to pieces drawn nearer than that depth (z below it): a box over the
     // screen's middle for a pop-up drawn at depth 0 above a menu drawn deeper
     std::array<std::array<float, 8>, 16> rhw_sides{};
@@ -223,7 +225,7 @@ struct State {
     // and its x times rhw_zoom_x from the picture's side (an extension does that); 1: as it is
     float rhw_zoom_x = 1, rhw_zoom_y = 1, rhw_zoom_from = 0;
     // a title's whole picture drawn smaller: everything into the part of the target from (out_x, out_y), out_scale as
-    // wide and tall as it is (0 to 1)
+    // wide and tall as it is (0 to 1; four players' screens in one)
     float out_x = 0, out_y = 0, out_scale = 1;
     // high refresh rate, render thread only: the last frame's registers of this draw, c10..c13 then c30..c45 (null: this
     // frame's), and its view

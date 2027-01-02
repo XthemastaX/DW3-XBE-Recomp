@@ -288,6 +288,10 @@ void Dw3XlMoviePath(X86Context& ctx, uint8_t* base) {
 // path draws through the kanji text code, which skips Latin letters, so English text would not show there. Set at
 // each movie's subtitle setup; the module draws only movie subtitles (0x98EB0's callers are its own).
 static bool g_english_subs = false;
+// the movie's lines are drawn with the Latin letters (subtitle_outline.cpp)
+namespace dw3 {
+bool MovieSubtitlesLatin() { return ::kernel::R32(0x2469D0) != 1 || g_english_subs; }
+}
 
 // [[hook]] at 0x99C2B, the movie's subtitles: ebp = first line, eax = count; [esp + 0x18] = the file's language
 // argument (0: file 94, Japanese; 1: file 95)

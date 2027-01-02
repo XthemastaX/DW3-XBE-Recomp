@@ -19,8 +19,14 @@ OUT = os.path.join(ROOT, 'config', 'game_base.toml')
 
 
 # defined in an XL file but needed by the base game too: the add-on officers' names put into the name picture at boot, and
-# the sharp names read from it (its XL part checks for itself)
-KEEP = {'Dw3XlNameUsPlace'}
+# the sharp names read from it (its XL part checks for itself); and what three and four players need of them: the Versus Mode
+# question on the menu's two-choice bar, the start of a battle, what is kept beside the save, the challenges' records
+KEEP = {'Dw3XlNameUsPlace',
+        'Dw3XtremeSelect', 'Dw3BarFirstRow', 'Dw3MenuBankPicture', 'Dw3XlWarriorContinue',
+        'Dw3XlItemsToBlock', 'Dw3XlItemsToBlockFresh', 'Dw3XlItemsFromBlock', 'Dw3XlItemsNewGame',
+        'Dw3XlWarriorInterimSave', 'Dw3XlChallengeNoRecord', 'Dw3XlChallengePause', 'Dw3XlRankBuild',
+        'Dw3XlRankPageLabel', 'Dw3XlRankPageValue', 'Dw3XlRankPageFormat',
+        'Dw3GuardRankPageDown', 'Dw3GuardRankPageUp', 'Dw3GuardRankPageName', 'Dw3GuardRankPageDraw'}
 
 
 def xl_functions():

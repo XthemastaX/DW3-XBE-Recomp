@@ -1,0 +1,222 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Dynasty Warriors 3",
+  "repo": "XthemastaX/DW3-XBE-Recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Dynasty Warriors 3 (USA) for the original Xbox, disc image (.iso)",
+      "help": "Only the USA release works. A full disc image or an XISO.",
+      "formats": [{ "type": "file", "extensions": ["iso", "xiso"] }],
+      "check": { "xdvdfs": "default.xbe" }
+    },
+    {
+      "id": "xl",
+      "role": "dlc",
+      "optional": true,
+      "label": "Dynasty Warriors 3: Xtreme Legends (USA) for the PS2, SLUS-20617",
+      "help": "Adds the Xtreme Legends stages, stories, challenges, items, bodyguards and 5th weapons. The setup then takes about 10 minutes and needs 10 GB free. Only the USA release works.",
+      "formats": [{ "type": "file", "extensions": ["iso", "bin"] }],
+      "check": { "iso9660": "SLUS_206.17" }
+    },
+    {
+      "id": "jp",
+      "role": "dlc",
+      "optional": true,
+      "label": "Shin Sangoku Musou 2 Moushouden (Japan) for the PS2, SLPM-65170",
+      "help": "Only with the Xtreme Legends disc: its text in Japanese.",
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "check": { "iso9660": "SLPM_651.70" }
+    },
+    {
+      "id": "kr",
+      "role": "dlc",
+      "optional": true,
+      "label": "Jin Samguk Mussang 2 Maengjangjeon (Korea) for the PS2, SLPM-67550",
+      "help": "The Korean language pack.",
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "check": { "iso9660": "SLPM_675.50" }
+    },
+    {
+      "id": "dw4",
+      "role": "dlc",
+      "optional": true,
+      "label": "Dynasty Warriors 4 for the original Xbox, disc image (.iso)",
+      "help": "Its music, to choose for battles and menus in the game (F2 > Battle and menu music). Any region works.",
+      "formats": [{ "type": "file", "extensions": ["iso", "xiso"] }],
+      "check": { "xdvdfs": "default.xbe" }
+    }
+  ],
+  "prepare": {
+    "program": ["python/python.exe"],
+    "args": [
+      "-s", "-E", "-X", "utf8", "{install}/tools/setup/launcher_setup.py",
+      "--game={input:game}", "--xl={input:xl}", "--jp={input:jp}", "--kr={input:kr}", "--dw4={input:dw4}"
+    ],
+    "label": "Setting the game up from your discs",
+    "done": [
+      "{install}/setup_done.json",
+      "{install}/assets/default.xbe",
+      "{install}/compiler/config/DW3.config"
+    ],
+    "keeps_copy": true
+  },
+  "start": { "program": ["DW3.exe"], "opens": "game" },
+  "system": {
+    "windows": { "version": "10", "graphics": { "d3d12": "11_0" } },
+    "minimum": { "storage": "10 GB during the setup with Xtreme Legends (about 3 GB after it), 3 GB without" },
+    "notes": "The first start builds the game code on your PC. That takes a few minutes and a window shows the progress. After that the game starts straight away."
+  },
+  "config": [
+    { "id": "main", "format": "toml", "file": [{ "path": "{install}/settings.toml" }] }
+  ],
+  "saves": [
+    "{install}/hdd/E/UDATA",
+    "{install}/xl_items.bin",
+    "{install}/multiplayer.bin",
+    "{install}/settings.toml"
+  ],
+  "folders": {
+    "game": [{ "path": "{install}/assets" }],
+    "saves": [{ "path": "{install}/hdd/E/UDATA" }],
+    "logs": [{ "path": "{install}/logs" }],
+    "mods": [{ "path": "{install}/mods" }]
+  },
+  "actions": [
+    { "id": "mods", "label": "Open Mods Folder", "help": "Each mod is a folder of its own in here. Switch them on and off in the game: F2 > Data mods.", "open": "mods" }
+  ],
+  "settings": [
+    {
+      "id": "xl_mode", "label": "Xtreme Legends Content", "group": "Game",
+      "help": "On: the main menu asks XTREME or ORIGINAL, with the Xtreme Legends stages, stories, challenges, items and bodyguards. Off: the original Xbox game. Only does something when the game was set up with the Xtreme Legends disc.",
+      "choices": [
+        { "label": "On", "set": { "xl_mode": "true" } },
+        { "label": "Off", "set": { "xl_mode": "false" } }
+      ],
+      "defaults": { "xl_mode": "false" }
+    },
+    {
+      "id": "display_mode", "label": "Display Mode", "group": "Display",
+      "choices": [
+        { "label": "Borderless window", "set": { "display_mode": "'borderless'" } },
+        { "label": "Fullscreen", "set": { "display_mode": "'fullscreen'" } },
+        { "label": "Window", "set": { "display_mode": "'windowed'" } }
+      ],
+      "defaults": { "display_mode": "'borderless'" }
+    },
+    {
+      "id": "aspect", "label": "Aspect Ratio", "group": "Display",
+      "choices": [
+        { "label": "Auto (from the screen)", "set": { "aspect": "'auto'" } },
+        { "label": "4:3 (original)", "set": { "aspect": "'4:3'" } },
+        { "label": "16:9 (stretched)", "set": { "aspect": "'16:9'" } },
+        { "label": "16:9 widescreen (wider view)", "set": { "aspect": "'16:9-wide'" } }
+      ],
+      "defaults": { "aspect": "'auto'" }
+    },
+    {
+      "id": "hud_edges", "label": "Battle HUD at the Screen Edges", "group": "Display",
+      "help": "For 16:9 widescreen: the battle HUD sits at the screen's edges instead of keeping the 4:3 layout in the middle.",
+      "when": { "aspect": "'16:9-wide'" },
+      "choices": [
+        { "label": "Off", "set": { "widescreen_hud_edges": "false" } },
+        { "label": "On", "set": { "widescreen_hud_edges": "true" } }
+      ],
+      "defaults": { "widescreen_hud_edges": "false" }
+    },
+    {
+      "id": "menu_height", "label": "Menu Height", "group": "Display",
+      "help": "The original menus leave a black bar at the bottom. Keeping the shape needs 16:9 widescreen, and is the same as Fill otherwise.",
+      "choices": [
+        { "label": "Fill, keep shape", "set": { "menu_height": "2" } },
+        { "label": "Fill", "set": { "menu_height": "1" } },
+        { "label": "Original", "set": { "menu_height": "0" } }
+      ],
+      "defaults": { "menu_height": "2" }
+    },
+    {
+      "id": "high_refresh", "label": "High Refresh Rate", "group": "Display",
+      "help": "Smoother movement on screens faster than 60 Hz. The game itself still runs at its own speed.",
+      "choices": [
+        { "label": "Off", "set": { "high_refresh": "false" } },
+        { "label": "On", "set": { "high_refresh": "true" } }
+      ],
+      "defaults": { "high_refresh": "false" }
+    },
+    {
+      "id": "vsync", "label": "VSync", "group": "Display",
+      "choices": [
+        { "label": "On", "set": { "vsync": "true" } },
+        { "label": "Off", "set": { "vsync": "false" } }
+      ],
+      "defaults": { "vsync": "true" }
+    },
+    {
+      "id": "render_percent", "label": "Render Resolution", "group": "Graphics",
+      "help": "In percent of your screen's resolution. Above 100 is sharper and needs a faster graphics card.",
+      "slider": { "key": "render_percent", "min": 25, "max": 200, "step": 5, "format": "%d" },
+      "defaults": { "render_percent": "100" }
+    },
+    {
+      "id": "aniso", "label": "Texture Filtering", "group": "Graphics",
+      "choices": [
+        { "label": "As the game sets it", "set": { "anisotropic_filtering": "0" } },
+        { "label": "2x", "set": { "anisotropic_filtering": "2" } },
+        { "label": "4x", "set": { "anisotropic_filtering": "4" } },
+        { "label": "8x", "set": { "anisotropic_filtering": "8" } },
+        { "label": "16x", "set": { "anisotropic_filtering": "16" } }
+      ],
+      "defaults": { "anisotropic_filtering": "0" }
+    },
+    {
+      "id": "shadows", "label": "Dynamic Shadows", "group": "Graphics",
+      "help": "Shadows of their own shape in battles. If the game slows down, choose None.",
+      "choices": [
+        { "label": "None", "set": { "shadows": "0" } },
+        { "label": "Characters", "set": { "shadows": "1" } },
+        { "label": "Objects", "set": { "shadows": "2" } },
+        { "label": "All", "set": { "shadows": "3" } }
+      ],
+      "defaults": { "shadows": "0" }
+    },
+    {
+      "id": "shadow_quality", "label": "Shadow Quality", "group": "Graphics",
+      "choices": [
+        { "label": "Low", "set": { "shadow_quality": "0" } },
+        { "label": "Normal", "set": { "shadow_quality": "1" } },
+        { "label": "High", "set": { "shadow_quality": "2" } }
+      ],
+      "defaults": { "shadow_quality": "1" }
+    },
+    {
+      "id": "sharp_text", "label": "Sharp Text", "group": "Graphics",
+      "help": "Dialogue, messages and names in smooth letters at your screen's resolution.",
+      "choices": [
+        { "label": "Off", "set": { "sharp_text": "false" } },
+        { "label": "On", "set": { "sharp_text": "true" } }
+      ],
+      "defaults": { "sharp_text": "false" }
+    },
+    {
+      "id": "camera_stick", "label": "Right Stick Camera", "group": "Controls",
+      "help": "In battle the right stick turns the camera. With keyboard play on, the mouse does it too.",
+      "choices": [
+        { "label": "Off", "set": { "camera_stick": "false" } },
+        { "label": "On", "set": { "camera_stick": "true" } }
+      ],
+      "defaults": { "camera_stick": "false" }
+    },
+    {
+      "id": "button_icons", "label": "Button Icons", "group": "Controls",
+      "help": "Auto follows what you pressed last. PlayStation icons need the Xtreme Legends disc at setup.",
+      "choices": [
+        { "label": "Auto", "set": { "button_icons": "0" } },
+        { "label": "Xbox", "set": { "button_icons": "1" } },
+        { "label": "PlayStation", "set": { "button_icons": "2" } },
+        { "label": "Keyboard and mouse", "set": { "button_icons": "3" } }
+      ],
+      "defaults": { "button_icons": "0" }
+    }
+  ]
+}

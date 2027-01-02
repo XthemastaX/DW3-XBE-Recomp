@@ -14,6 +14,8 @@ library = "DW3.dll"  # <exe>.dll, which the executable delay loads
 [functions]
 # reached only through pointers: XL Wu Zhang's shooting-star event (indirect call from 0x91120)
 "0x59C50" = "sub_00059C50"
+# reached only by a jump out of 0xDE640: an officer of kind 4 fights its target (called by src/game/guard_versus.cpp, GoesFor)
+"0xDDB30" = "sub_000DDB30"
 
 # the calls the players' code mods get at the addresses they name (src/game/code_mods.cpp): no [[hook]] here uses them,
 # the start-up build adds those
@@ -52,6 +54,9 @@ call = "Dw3LingQiHips"
 [[hook]]  # ... Dong Bai's (src/game/dongbai.cpp)
 at = 0x74C79
 call = "Dw3DongBaiHips"
+[[hook]]  # ... the Ma Chao costume's (src/game/guinaifen.cpp)
+at = 0x74C79
+call = "Dw3GuinaifenHips"
 [[hook]]  # all of an actor's local matrices made: Hu Tao's hands onto the staff (src/game/hutao.cpp)
 at = 0x74CC8
 call = "Dw3HuTaoGrip"
@@ -61,6 +66,9 @@ call = "Dw3KafkaGrip"
 [[hook]]  # ... the Raiden Shogun's hands onto her polearm (src/game/raiden.cpp)
 at = 0x74CC8
 call = "Dw3RaidenGrip"
+[[hook]]  # ... the Ma Chao costume's hands onto her staff (src/game/guinaifen.cpp)
+at = 0x74CC8
+call = "Dw3GuinaifenGrip"
 [[hook]]  # ... last: a costume's weapon only in its own actor's hands, in its own look (src/game/weapon_guard.cpp)
 at = 0x74CC8
 call = "Dw3WeaponGuard"
@@ -94,6 +102,15 @@ call = "Dw3RaidenReachTrail"
 [[hook]]
 at = 0x857C8
 call = "Dw3LingQiReachTrail"
+[[hook]]  # ... the Ma Chao costume's (src/game/guinaifen.cpp)
+at = 0x16058
+call = "Dw3GuinaifenReachThings"
+[[hook]]
+at = 0x16235
+call = "Dw3GuinaifenReachUnits"
+[[hook]]
+at = 0x857C8
+call = "Dw3GuinaifenReachTrail"
 [[hook]]  # the weapon box copied and stretched, its three readers: to the katana's tip for Kafka (src/game/kafka.cpp)
 at = 0x16166
 call = "Dw3KafkaReachThings"
@@ -154,6 +171,10 @@ on_true = 0x8B3D8
 at = 0x152B5
 call = "Dw3HuTaoUnblockable"
 on_true = 0x15344
+[[hook]]  # ... the Ma Chao costume's firework bomb (src/game/guinaifen.cpp)
+at = 0x152B5
+call = "Dw3GuinaifenUnblockable"
+on_true = 0x15344
 [[hook]]  # ... Versus Mode: her own Attack x2 does not double
 at = 0x14C7F
 call = "Dw3HuTaoNoDouble"
@@ -167,6 +188,12 @@ call = "Dw3HuTaoHeal"
 [[hook]]  # ... and Boo Tao drawn beside it
 at = 0x8BE6B
 call = "Dw3HuTaoGhostDraw"
+[[hook]]  # the Ma Chao costume's firework bomb: drawn ... (src/game/guinaifen.cpp)
+at = 0x8BE6B
+call = "Dw3GuinaifenBombDraw"
+[[hook]]  # ... and each frame of it
+at = 0x793F4
+call = "Dw3GuinaifenTick"
 [[hook]]  # the Raiden Shogun's C1 and C2 states (src/game/raiden.cpp): each frame of a unit's power-up timers
 at = 0x793F4
 call = "Dw3RaidenBuffTick"
@@ -217,6 +244,12 @@ call = "Dw3DongBaiScene"
 [[hook]]
 at = 0x61F10
 call = "Dw3DongBaiScene"
+[[hook]]  # ... the Ma Chao costume's (src/game/guinaifen.cpp)
+at = 0x615F0
+call = "Dw3GuinaifenScene"
+[[hook]]
+at = 0x61F10
+call = "Dw3GuinaifenScene"
 [[hook]]  # Hu Tao wearing: the dragon spears named Staff of Homa on her pages, three draws (src/game/hutao.cpp)
 at = 0x2BAD6
 call = "Dw3HuTaoNamesPage"
@@ -503,6 +536,9 @@ call = "Dw3XlMainMenuEnter"
 at = 0x979E3
 call = "Dw3XtremeSelect"
 on_true = 0x97AEB
+[[hook]]  # main menu: the two-choice bar's first row (src/game/xl_mode.cpp)
+at = 0x9738A
+call = "Dw3BarFirstRow"
 [[hook]]  # main menu: Musou Mode's XTREME / ORIGINAL choice, after its NEW GAME / LOAD GAME bar as XL
 at = 0x97A15
 call = "Dw3XtremeSelectMusou"
@@ -876,6 +912,10 @@ call = "Dw3XlMusicPath"
 [[hook]]  # the battle start's play call ([esp] = the stage's track): the battle music choice (src/game/battle_music.cpp)
 at = 0x71AA9
 call = "Dw3BattleMusicStart"
+[[hook]]  # an event's music about to be queued: the battle's chosen track plays on (src/game/battle_music.cpp)
+at = 0xC5751
+call = "Dw3BattleMusicEvent"
+on_true = 0xC5756
 [[hook]]  # the now-playing panel skips tracks past 37 (eax): not entry 38
 at = 0x9CCE7
 call = "Dw3XlMusicPanel"
@@ -989,6 +1029,18 @@ call = "Dw3XlBanditPeasantCheck"
 [[hook]]
 at = 0xC5EE0
 call = "Dw3XlBanditEndScene"
+[[hook]]  # Mods screen: Free Mode's death scenes are retreats, the scene about to be queued (src/game/free_retreat.cpp)
+at = 0xC605D
+call = "Dw3FreeRetreat"
+[[hook]]  # an officer's own scene: a motion the stage's bank lacks is lent ... (src/game/scene_motions.cpp)
+at = 0x61697
+call = "Dw3SceneMotion"
+[[hook]]  # ... and a camera for those without one
+at = 0x61F51
+call = "Dw3SceneCamera"
+[[hook]]  # an officer's scene, his title about to be drawn: a costume mod's name in his place (src/game/costume_titles.cpp)
+at = 0x551A0
+call = "Dw3CostumeTitle"
 # XL stages: the unit setup's per-slot fixes are XL's (XL 0x2204A0: Guan Du's Dong Zhuo), not the base slot's (0x33010)
 [[hook]]
 at = 0x34528
@@ -1566,6 +1618,10 @@ on_true = 0x70747
 at = 0x70F3F
 call = "Dw3XlChallengeEndSkip"
 on_true = 0x70F48
+[[hook]]  # Speed Demon as a race: who did not win poses as beaten (before the next one)
+at = 0x710A5
+call = "Dw3GuardChallengeLost"
+on_true = 0x710B7
 [[hook]]  # Speed Demon's pose: Time Attack's
 at = 0x710A5
 call = "Dw3XlChallengePose"
@@ -1803,6 +1859,9 @@ call = "Dw3XlBgPauseOrderShown"
 at = 0x2C978
 call = "Dw3XlBgPauseOrderName"
 # Bodyguard member names in battle, PC option xl_bg_member_names (src/game/xl_bg_names.cpp)
+[[hook]]  # everyone for themselves in Versus Mode, a colour for each force (src/game/guard_colours.cpp): the name over a unit
+at = 0x8807B
+call = "Dw3GuardForceName"
 [[hook]]  # a unit's Name/Life label (0x87D00, esi = its slot, [ebp + 0x10] the unit) before it draws its name quads: an XL guard's member name as text, its "Bodyguard" picture cleared
 at = 0x8807B
 call = "Dw3XlBgMemberLabel"
@@ -2356,6 +2415,10 @@ call = "Dw3XlScreenDraw"
 at = 0x6E7F1
 call = "Dw3XlEndChoice"
 on_true = 0x6E827
+[[hook]]  # CHANGE PLAYER where several can play: the whole select again (before the next one)
+at = 0x85DA8
+call = "Dw3XlChallengeAgainAll"
+on_true = 0x85D4E
 [[hook]]  # the challenge loop after a battle: the choice's next battle
 at = 0x85DA8
 call = "Dw3XlChallengeAgain"
@@ -2379,6 +2442,15 @@ on_true = 0xB89A7
 at = 0xB7E4F
 call = "Dw3XlRankTime"
 on_true = 0xB7E79
+[[hook]]  # two to four players: their records there (src/game/guard_records.cpp): an empty place's value
+at = 0xB7ECF
+call = "Dw3GuardRecordsValue"
+[[hook]]  # no 1P badge
+at = 0xB7F6A
+call = "Dw3GuardRecordsBadge"
+[[hook]]  # everyone's faces
+at = 0xB8076
+call = "Dw3GuardRecordsPage"
 [[hook]]  # its title
 at = 0xB4B8E
 call = "Dw3XlRankTitle"
@@ -2398,6 +2470,21 @@ call = "Dw3XlRankPageLabel"
 [[hook]]  # the background tint
 at = 0x9D08D
 call = "Dw3XlRankPageTint"
+[[hook]]  # the challenges' records of two to four players: Down
+at = 0x9F3CF
+call = "Dw3GuardRankPageDown"
+on_true = 0x9F54B
+[[hook]]  # and Up
+at = 0x9F478
+call = "Dw3GuardRankPageUp"
+on_true = 0x9F54B
+[[hook]]  # faces in the names' place
+at = 0x9D536
+call = "Dw3GuardRankPageName"
+on_true = 0x9D58F
+[[hook]]  # drawn last
+at = 0x9BBC9
+call = "Dw3GuardRankPageDraw"
 [[hook]]  # a row's holder
 at = 0x9D536
 call = "Dw3XlRankPageHolder"
@@ -2431,15 +2518,15 @@ on_true = 0xDDF44
 at = 0x12729
 call = "Dw3NoRetreat"
 on_true = 0x12774
-[[hook]]  # a guard unit's life set, all but the current life (src/game/mods.cpp, mod_guard_hp: Michael's fix)
-at = 0x12EF8
-call = "Dw3GuardFullHealth"
-[[hook]]  # a player's bodyguard set up, past its items: its current life at the maximum (mods.cpp, mod_guard_hp)
-at = 0x1365F
-call = "Dw3GuardFullHealthBg"
+[[hook]]  # a movie's subtitle line about to be drawn: a smooth outline with Sharp text (src/common/subtitle_outline.cpp)
+at = 0x98E3D
+call = "Dw3SubtitleOutline"
 [[hook]]  # Mods screen: bodyguard formation for the players' guards (src/game/mods.cpp)
 at = 0xDE013
 call = "Dw3GuardFormation"
+[[hook]]  # players 3 and 4 held back at the gates as players are (src/game/guard_bounds.cpp; before the next one)
+at = 0x75781
+call = "Dw3GuardBounds"
 [[hook]]  # Mods screen: walk through gates, players on foot get the CPU officers' collision mask (src/game/mods.cpp)
 at = 0x75781
 call = "Dw3WalkThroughGates"
@@ -3033,6 +3120,9 @@ on_true = "ret"
 at = 0x17560
 call = "Dw3XlOfficerLine"
 on_true = "ret"
+[[hook]]  # ... a Warrior bodyguard's, whose text the battle hasn't loaded (src/game/guard_players.cpp); before the log
+at = 0xD6323
+call = "Dw3GuardLineText"
 [[hook]]  # an officer line's text slot (log; src/game/xl_chi_bi.cpp)
 at = 0xD6323
 call = "Dw3XlOfficerTextLog"
@@ -3836,6 +3926,11 @@ at = 0x7C7DD
 call = "Dw3XlViewerDraw"
 on_true = 0x7C956
 
+[[hook]]  # the battle's message window drawn: not where three or four screens have a box of their own (src/game/soft_reset.cpp)
+at = 0xC7EC0
+call = "Dw3SkipMessages"
+on_true = "ret"
+
 [[hook]]  # a character's glyph slot: XL's added Japanese characters with XL's font (src/game/xl_japanese_text.cpp)
 at = 0x7ED50
 call = "Dw3XlKanjiSlot"
@@ -3900,9 +3995,15 @@ call = "Dw3CostumeNamePanelSplit"
 [[hook]]  # ... the panel with one player
 at = 0xB14E4
 call = "Dw3CostumeNamePanel"
+[[hook]]  # the name over a Warrior bodyguard: its own, not "Bodyguard" (src/game/guard_players.cpp)
+at = 0x87D26
+call = "Dw3GuardNameLabel"
 [[hook]]  # ... the name over a unit
 at = 0x87D26
 call = "Dw3CostumeNameLabel"
+[[hook]]  # the same in the target panel (Versus Mode with players 3 and 4)
+at = 0x58058
+call = "Dw3GuardNameTarget"
 [[hook]]  # ... the target panel's unit
 at = 0x58058
 call = "Dw3CostumeNameTarget"
@@ -4337,6 +4438,9 @@ call = "Dw3MouseEndings"
 [[hook]]  # the Challenge list before its buttons
 at = 0x352CA
 call = "Dw3MouseChallenge"
+[[hook]]  # the Musou play data list (LOAD GAME, saving) before its buttons
+at = 0xD59D6
+call = "Dw3MousePlayData"
 [[hook]]  # Unit Info before its buttons
 at = 0x2340F
 call = "Dw3MouseUnitInfo"
@@ -4396,6 +4500,100 @@ on_true = 0x84967
 at = 0x849C7
 call = "Dw3LoadingGameHold"
 on_true = 0x84967
+[[hook]]  # free controllers steer the bodyguards (src/game/guard_players.cpp), before the others act
+at = 0x42D39
+call = "Dw3GuardPlayers"
+[[hook]]  # a screen for each bodyguard played (src/game/four_views.cpp): their cameras, after the players'
+at = 0xB0301
+call = "Dw3FourViewsCameras"
+[[hook]]  # ... the battle's views drawn: all four, then on after its loop
+at = 0x70CFF
+call = "Dw3FourViews"
+on_true = 0x70E7F
+[[hook]]  # ... the models in view, chosen by both cameras that share a view
+at = 0x463B0
+call = "Dw3FourViewsPeople"
+on_true = "ret"
+[[hook]]
+at = 0x46890
+call = "Dw3FourViewsOthers"
+on_true = "ret"
+[[hook]]  # ... no full screen picture copies while they are drawn
+at = 0x68285
+call = "Dw3FourViewsCopies"
+[[hook]]
+at = 0x465E0
+call = "Dw3FourViewsNewPeople"
+on_true = "ret"
+[[hook]]
+at = 0x46740
+call = "Dw3FourViewsNewOthers"
+on_true = "ret"
+[[hook]]  # ... the bodyguard whose screen it is never loses its place to others
+at = 0x47269
+call = "Dw3FourViewsFirst"
+[[hook]]  # ... sounds near them are heard
+at = 0x18110
+call = "Dw3FourViewsHear"
+on_true = 0x1821C
+[[hook]]  # ... their own K.O. counts
+at = 0xDA6B9
+call = "Dw3FourViewsKo"
+[[hook]]
+at = 0x8A200
+call = "Dw3FourViewsBattle"
+[[hook]]  # ... the enemy each of them hit last, for its life bar
+at = 0x157A6
+call = "Dw3FourViewsHit"
+[[hook]]  # ... squads near them are in the battle, not only those near the two players
+at = 0x113CE
+call = "Dw3FourViewsSquad"
+on_true = 0x113D6
+[[hook]]
+at = 0x112B1
+call = "Dw3FourViewsUnit"
+[[hook]]  # the bodyguards played may get on and off horses (src/game/guard_players.cpp)
+at = 0x6AD76
+call = "Dw3GuardRides"
+on_true = 0x6AD7E
+[[hook]]  # ... players 1 and 2 beaten: the battle goes on while someone stands
+at = 0x401DD
+call = "Dw3PlayerStandsDl"
+[[hook]]
+at = 0x4021D
+call = "Dw3PlayerStandsBl"
+[[hook]]
+at = 0x4027C
+call = "Dw3PlayerStandsBl"
+[[hook]]
+at = 0x6A600
+call = "Dw3PlayerStays"
+on_true = 0x6A634
+[[hook]]
+at = 0x11FF0
+call = "Dw3PlayerSquadStays"
+on_true = "ret"
+[[hook]]  # ... with everyone down the end banner is the force's, not player 1's or 2's officer's
+at = 0x56C0E
+call = "Dw3PlayersBanner"
+on_true = 0x56C3A
+[[hook]]
+at = 0x56C1F
+call = "Dw3PlayersBanner"
+on_true = 0x56C3A
+[[hook]]  # ... enemies go for the bodyguards played as for the players, wherever they are
+at = 0x73A80
+call = "Dw3EnemySearch"
+[[hook]]
+at = 0x72530
+call = "Dw3EnemySearch"
+[[hook]]
+at = 0x73D30
+call = "Dw3EnemySearch"
+[[hook]]
+at = 0x72662
+call = "Dw3EnemyNearest"
+on_true = 0x726A5
 [[hook]]  # bodyguards as strong as their player (src/game/guard_strength.cpp)
 at = 0x151FC
 call = "Dw3GuardStrengthLend"
@@ -4410,10 +4608,17 @@ on_true = 0x14CC7
 at = 0x15262
 call = "Dw3GuardLastLife"
 on_true = 0x15266
+[[hook]]  # ... one played by a person beats the enemy commander
+at = 0x15432
+call = "Dw3GuardCommander"
+on_true = 0x1547F
 [[hook]]  # a player's musou starts: with whom as joint Musou (src/game/xl_warrior.cpp)
 at = 0x8B646
 call = "Dw3JointStart"
 on_true = 0x8B803
+[[hook]]  # ... a bodyguard's played by a person
+at = 0x8B67B
+call = "Dw3JointStartGuard"
 [[hook]]  # the cut-in's camera: player 2's pair
 at = 0x70AED
 call = "Dw3JointCamera"
@@ -4429,15 +4634,478 @@ call = "Dw3JointPlayer"
 [[hook]]
 at = 0x70C43
 call = "Dw3JointStarter"
-[[hook]]  # the third element's trail: not without its meshes, made for one player only (src/game/battle_checks.cpp)
+[[hook]]  # a bodyguard with a controller far from its player isn't put back (src/game/guard_players.cpp)
+at = 0xDF3D4
+call = "Dw3GuardStays"
+on_true = 0xDF3D9
+[[hook]]  # ... and one put back there takes its horse along
+at = 0xDF2EF
+call = "Dw3GuardFetched"
+[[hook]]  # soldiers after a player's group run to a bodyguard with a controller when it is the nearest (src/game/guard_players.cpp)
+at = 0xDE5A9
+call = "Dw3EnemyPicksGuard"
+[[hook]]  # ... and more than five of them attack it, as they do a player
+at = 0xDDA98
+call = "Dw3EnemyHitsGuard"
+on_true = 0xDDAC5
+[[hook]]  # pots and boxes broken by a bodyguard with a controller (src/game/guard_players.cpp)
+at = 0x16A2E
+call = "Dw3GuardBreaks"
+on_true = 0x16A32
+[[hook]]
+at = 0x161A6
+call = "Dw3GuardBreaksWhose"
+[[hook]]  # ... or by someone it throws against them
+at = 0x745BC
+call = "Dw3GuardBreaks"
+on_true = 0x745C0
+[[hook]]
+at = 0x745D4
+call = "Dw3GuardBreaksWhose"
+[[hook]]  # a beaten bodyguard that is to come back lies there until then, it doesn't fade (src/game/guard_players.cpp)
+at = 0x8ACF5
+call = "Dw3GuardBodyStays"
+on_true = 0x8AD19
+[[hook]]
+at = 0x4706F
+call = "Dw3GuardBodySeen"
+on_true = 0x47083
+[[hook]]  # a bodyguard played by a person has beaten an officer: its line, as the players' (src/game/guard_players.cpp)
+at = 0xDA6B9
+call = "Dw3GuardBeats"
+# Players 3 and 4 as NPCs: a Warrior bodyguard with the row of the character chosen in the Mods window (src/game/guard_npc.cpp)
+[[hook]]  # the battle about to load: who they are; before Dw3GuardLines
+at = 0x71960
+call = "Dw3GuardNpcBattle"
+[[hook]]  # the movesets and models to load: a Warrior's row
+at = 0x40A20
+call = "Dw3GuardNpcListEdx"
+[[hook]]  # ...
+at = 0x40A42
+call = "Dw3GuardNpcListEax"
+[[hook]]  # ...
+at = 0x40A64
+call = "Dw3GuardNpcListEdx"
+[[hook]]  # ...
+at = 0x40A80
+call = "Dw3GuardNpcListEax"
+[[hook]]  # the unit's set-up: the model
+at = 0x132B3
+call = "Dw3GuardNpcModel"
+[[hook]]  # ... the moveset, colour and name
+at = 0x1334D
+call = "Dw3GuardNpcMoves"
+[[hook]]  # ... what is derived from its stats
+at = 0x133E7
+call = "Dw3GuardNpcStats"
+[[hook]]  # ... the CPU's weapon, the closest playable moveset
+at = 0x13435
+call = "Dw3GuardNpcArmed"
+[[hook]]  # ... its text, once the bodyguard is chosen
+at = 0x71960
+call = "Dw3GuardLines"
+[[hook]]  # a won or lost battle's pose: the bodyguards with a screen as well (src/game/four_views.cpp)
+at = 0x7157C
+call = "Dw3FourViewsPose"
+[[hook]]  # a character just revived: nothing hits it for a moment (src/game/guard_players.cpp)
+at = 0x150D1
+call = "Dw3ReviveSafe"
+on_true = 0x150C8
+[[hook]]  # the third element's trail: not without its meshes, made for one player only (src/game/four_views.cpp)
 at = 0x8AF08
 call = "Dw3NoTrail"
 on_true = 0x8B1E2
-[[hook]]  # the battle is over: a player without models has no pose (src/game/battle_checks.cpp)
+[[hook]]  # characters that pose after a battle share a spot: not pushed apart (src/game/four_views.cpp)
+at = 0x75230
+call = "Dw3PosersMeet"
+on_true = 0x75464
+[[hook]]  # an enemy squad's leader beaten by a bodyguard somebody plays: credited to its player (src/game/guard_players.cpp)
+at = 0xDA770
+call = "Dw3GuardCredit"
+[[hook]]  # an item taken by a bodyguard somebody plays: its player has it too (src/game/guard_players.cpp)
+at = 0x79850
+call = "Dw3GuardShares"
+[[hook]]  # the battle is over: a beaten player gets up for its pose (src/game/guard_players.cpp)
 at = 0x70F6B
 call = "Dw3PlayerPoses"
 on_true = 0x710D0
-[[hook]]  # a Musou attack on a horse: only a player's stops the battle (src/game/battle_checks.cpp)
+[[hook]]  # a Warrior bodyguard with a controller set up: stats no lower than the players' (src/game/guard_level.cpp)
+at = 0x133EF
+call = "Dw3GuardLevelStats"
+[[hook]]  # ... and a weapon as good
+at = 0x13411
+call = "Dw3GuardLevelWeapon"
+[[hook]]  # a growth item somebody took counts for everyone (after Dw3GuardShares)
+at = 0x79850
+call = "Dw3GuardGrowth"
+[[hook]]  # ... what the bodyguards' officers gained goes into the save with the players'
+at = 0xBAB60
+call = "Dw3GuardGainsKept"
+[[hook]]  # ... and is gone with theirs
+at = 0x86C30
+call = "Dw3GuardGainsGone"
+[[hook]]  # a Musou attack of a bodyguard played by a person stops the battle as a player's (src/game/guard_musou.cpp)
+at = 0x8B67B
+call = "Dw3GuardMusou"
+on_true = 0x8B803
+[[hook]]  # ... on a horse
 at = 0x77AC6
-call = "Dw3MusouRiding"
+call = "Dw3GuardMusouRiding"
 on_true = 0x77C69
+[[hook]]  # ... its controller rumbles at the end of a True Musou's
+at = 0x7060C
+call = "Dw3GuardMusouOver"
+on_true = 0x70626
+[[hook]]  # arrows for players 3 and 4 on the pause menu's 3D map, after the players' (src/game/guard_map.cpp)
+at = 0x291FA
+call = "Dw3GuardMapMarks"
+[[hook]]  # ... and on the results screen's battle history, the same map
+at = 0xB3643
+call = "Dw3GuardMapHistory"
+[[hook]]  # Musou Mode's battle runner: a Continue's K.O.s and places of the bodyguards (src/game/four_views.cpp)
+at = 0x6E4C2
+call = "Dw3FourViewsMusouStart"
+# Versus Mode two against two, players 3 and 4 as the players' Warriors (src/game/guard_versus.cpp)
+[[hook]]  # the players have picked: the select once more for their partners, canceled there: the players' again
+at = 0x85EEE
+call = "Dw3GuardVersusSelect"
+on_true = 0x85ED8
+[[hook]]  # the two players' records just filled: a partner each
+at = 0x85F1B
+call = "Dw3GuardVersusTeams"
+[[hook]]  # a partner set up: the mode's own stats (after Dw3GuardLevelStats)
+at = 0x133EF
+call = "Dw3GuardVersusStats"
+[[hook]]  # ... and weapon
+at = 0x13411
+call = "Dw3GuardVersusWeapon"
+[[hook]]  # the end, for the log
+at = 0xC579A
+call = "Dw3GuardVersusEnd"
+[[hook]]  # ... everyone for themselves: players 3 and 4 begin in corners of their own
+at = 0x13969
+call = "Dw3GuardFreeCorner"
+[[hook]]  # ... after it
+at = 0x1396E
+call = "Dw3GuardFreeCornerBack"
+[[hook]]  # ... a player and its own Warrior are enemies: a blow
+at = 0x16ABC
+call = "Dw3GuardFreeMelee"
+on_true = 0x16AC8
+[[hook]]  # ... an arrow or a blast
+at = 0x31BD6
+call = "Dw3GuardFreeShot"
+on_true = 0x31BDE
+[[hook]]  # ... a shot at a rider
+at = 0x31DE9
+call = "Dw3GuardFreeShot"
+on_true = 0x31DF1
+[[hook]]  # ... run down by a horse
+at = 0x79199
+call = "Dw3GuardFreeHorse"
+on_true = 0x7924E
+[[hook]]  # ... the bow's aim
+at = 0xB0676
+call = "Dw3GuardFreeAim"
+on_true = 0xB0682
+[[hook]]  # ... whose life is shown
+at = 0x110FC
+call = "Dw3GuardFreeBar"
+on_true = 0x11104
+[[hook]]  # ... no food for a rival
+at = 0x795A6
+call = "Dw3GuardFreeFood"
+on_true = 0x795AB
+[[hook]]  # ... the AI thinks for itself
+at = 0xDF504
+call = "Dw3GuardFreeThinks"
+on_true = 0xDF509
+[[hook]]  # ... a K.O. of a player over its own Warrior or the other way round counts
+at = 0xDA788
+call = "Dw3GuardFreeKo"
+[[hook]]  # ... and a hit is noted for the enemy's bar
+at = 0x157B0
+call = "Dw3GuardFreeHit"
+[[hook]]  # ... player 3 or 4 won: the victory's music
+at = 0x706FF
+call = "Dw3GuardFreeMusic"
+on_true = 0x70791
+[[hook]]  # ... their banners, made as the game reads player 1's
+at = 0x5749F
+call = "Dw3GuardFreeBannerRead"
+[[hook]]  # ... and shown
+at = 0x56B4F
+call = "Dw3GuardFreeBanner"
+on_true = 0x56C48
+[[hook]]  # ... the stage's units before squads are made of them: no troops, players 1 and 2 nearer (Yi Ling)
+at = 0x425E8
+call = "Dw3GuardFreeUnits"
+[[hook]]  # ... a squad's leader of the troops goes for whoever of the four it sees
+at = 0xDEE43
+call = "Dw3GuardFreeLeads"
+on_true = 0xDEEE2
+[[hook]]  # ... squads always find the players
+at = 0x42FB6
+call = "Dw3GuardFreePlaces"
+[[hook]]  # ... and march to the nearest of the four and the other army
+at = 0x6FA75
+call = "Dw3GuardFreeMarch"
+[[hook]]  # ... a commander's fall ends nothing
+at = 0x8CA50
+call = "Dw3GuardFreeCommanders"
+on_true = 0x8CAA3
+[[hook]]  # ... nor does the stage's own script (Chi Bi, Fan Castle)
+at = 0xC6F40
+call = "Dw3GuardFreeScript"
+on_true = 0xC6FBF
+[[hook]]  # two against two on Chi Bi: a beaten squad comes back until it was beaten four times
+at = 0x120B6
+call = "Dw3GuardVersusWave"
+on_true = 0x120C2
+[[hook]]  # ... and its script waits for the last of them
+at = 0xC3476
+call = "Dw3GuardVersusWavesLeft"
+[[hook]]  # the HUD's second picture read: badges 3P and 4P into its empty corner (src/game/guard_pause.cpp)
+at = 0x8A1B5
+call = "Dw3GuardPauseBadges"
+[[hook]]  # Versus Mode's pause page for four: its lists filled
+at = 0xAEF06
+call = "Dw3GuardPauseLists"
+[[hook]]  # ... no BOSS and badges by row with everyone for themselves
+at = 0xAEC9C
+call = "Dw3GuardPauseTags"
+on_true = 0xAEDA7
+[[hook]]  # ... players 3 and 4 (or all four) drawn
+at = 0xAEDB5
+call = "Dw3GuardPauseDraw"
+[[hook]]  # its button prompts: up from under the players of the lower row
+at = 0xAF4D5
+call = "Dw3GuardPausePrompts"
+[[hook]]  # Chi Bi gives a K.O. to the beaten one's other side; with four players to whoever did it
+at = 0xDA4F6
+call = "Dw3GuardVersusChiBi"
+on_true = 0xDA587
+[[hook]]  # the Imperial Seal taken by player 3 or 4 (two against two as well), and whose Lu Bu is
+at = 0x796CF
+call = "Dw3GuardSeal"
+# Everyone for themselves, a colour for each force (src/game/guard_colours.cpp; the names' hook is at 0x8807B above)
+[[hook]]  # ... the life bar over a unit
+at = 0x8891E
+call = "Dw3GuardForceLife"
+[[hook]]  # ... soldiers of the own side are enemies, with a bar
+at = 0x89370
+call = "Dw3GuardForceSoldier"
+on_true = 0x89378
+[[hook]]  # ... the dots on the map
+at = 0x8FE7E
+call = "Dw3GuardForceDot"
+[[hook]]  # ... the bar of whom a player hit last: who it is
+at = 0x580F3
+call = "Dw3GuardForceHit"
+[[hook]]  # ... and its life
+at = 0x58150
+call = "Dw3GuardForceTarget"
+# Autopilot for players 1 and 2, the demo's AI (src/game/guard_auto.cpp)
+[[hook]]  # the pad about to be read into the player's unit: the AI's buttons stay
+at = 0xB095D
+call = "Dw3AutoPad"
+on_true = 0xB097D
+[[hook]]  # the AI's frame come to a player: it thinks for it too
+at = 0xDFB88
+call = "Dw3AutoThinks"
+on_true = 0xDFBCB
+[[hook]]  # ... its squad is given a way
+at = 0x42DCD
+call = "Dw3AutoMarches"
+on_true = 0x42DD6
+[[hook]]  # ... it keeps 1 life, as the demo's
+at = 0x69859
+call = "Dw3AutoUnbeaten"
+on_true = 0x69862
+[[hook]]  # ...
+at = 0x698E5
+call = "Dw3AutoUnbeaten"
+on_true = 0x698EE
+[[hook]]  # ... it waits for nobody on the way
+at = 0xDB400
+call = "Dw3AutoWaits"
+on_true = 0xDB436
+# Controllers 3 and 4 shake when their bodyguard is hit; not a player's on autopilot (src/game/guard_musou.cpp)
+[[hook]]  # a character hit: only a player's controller shook
+at = 0x15026
+call = "Dw3GuardHit"
+[[hook]]  # a player's controller about to shake
+at = 0xAFDE0
+call = "Dw3AutoStill"
+on_true = 0xAFE71
+# Challenge Mode for two to four, together: the Original Time Attack and Endurance (src/game/guard_challenge.cpp)
+[[hook]]  # the character select about to run: Start on another controller joins
+at = 0x85D5C
+call = "Dw3GuardChallengeSelect"
+[[hook]]  # both picked: player 2 on player 1's side
+at = 0x85D8C
+call = "Dw3GuardChallengeSide"
+[[hook]]  # ... and beside player 1 at the start
+at = 0x425E8
+call = "Dw3GuardChallengePlaces"
+[[hook]]  # ... with its own K.O.s, all were player 1's
+at = 0xDA5A2
+call = "Dw3GuardChallengeKo"
+on_true = 0xDA5AF
+[[hook]]  # ... both pose at the end, side by side
+at = 0x70F8A
+call = "Dw3GuardChallengePose"
+[[hook]]  # ... players 3 and 4: Start on another controller, on any frame of that select
+at = 0x376D0
+call = "Dw3GuardChallengeJoin"
+[[hook]]  # ... then their own character select; canceled, the players pick again
+at = 0x85D64
+call = "Dw3GuardChallengeTeam"
+on_true = 0x85D4E
+[[hook]]  # ... and they are the Warriors of players 1 and 2
+at = 0x85D91
+call = "Dw3GuardChallengeWarriors"
+[[hook]]  # ... with their own K.O.s
+at = 0xDA587
+call = "Dw3GuardChallengeMateKo"
+on_true = 0xDA612
+[[hook]]  # one officer picked twice: player 2 a squad of its own
+at = 0x417D5
+call = "Dw3GuardChallengeSquad"
+on_true = 0x41770
+[[hook]]  # Endurance for two to four: its officers come back by any of them, not by player 1 only
+at = 0xC287D
+call = "Dw3GuardChallengeWaves"
+on_true = 0xC28B2
+[[hook]]  # ... everyone's K.O.s together, in the battle
+at = 0xC76EE
+call = "Dw3GuardChallengeFrame"
+[[hook]]  # ... and on the results
+at = 0xB3C90
+call = "Dw3GuardChallengeTotal"
+[[hook]]  # Speed Demon as a race: player 3 or 4 in the goal
+at = 0xC334C
+call = "Dw3GuardChallengeGoal"
+on_true = 0xC3358
+[[hook]]  # ... who was first
+at = 0xC335A
+call = "Dw3GuardChallengeFirst"
+[[hook]]  # Combo Mania with a score each: the hits of players 3 and 4
+at = 0x1541E
+call = "Dw3XlComboWarriorHit"
+[[hook]]  # ... PT beside each score
+at = 0x80D90
+call = "Dw3XlManiaPoints"
+# Players 3 and 4's bodyguards: motions, walking and hits as players 1 and 2 have them (src/game/guard_body.cpp)
+[[hook]]  # a battle about to load its models
+at = 0x45F7F
+call = "Dw3GuardBanksForget"
+[[hook]]  # ... the bow and mounting motions, for the players' officers only: the Warriors' too
+at = 0x4482C
+call = "Dw3GuardBankLoad"
+[[hook]]  # ... into the officer's action table
+at = 0x44A38
+call = "Dw3GuardBank"
+[[hook]]  # characters pushed apart: a player only by the other player
+at = 0x75218
+call = "Dw3GuardStandsFirm"
+on_true = 0x7521C
+[[hook]]
+at = 0x75228
+call = "Dw3GuardShoves"
+on_true = 0x75230
+[[hook]]  # a hit on one: thrown as player 1 would be, whatever its defence (after Dw3GuardStrengthBack)
+at = 0x15201
+call = "Dw3GuardKnocked"
+[[hook]]  # ... how it took it, for the log
+at = 0x158D5
+call = "Dw3GuardKnockedHow"
+[[hook]]  # a thrown body knocks down who it passes, but no player: nor a bodyguard somebody plays
+at = 0x78A3B
+call = "Dw3GuardBowledOver"
+on_true = 0x78B64
+# The notices and dialogue with three or four screens: the text kept as it is posted (src/game/four_message.cpp)
+[[hook]]
+at = 0xC7BF8
+call = "Dw3FourMessageText"
+[[hook]]  # ... with Japanese subtitles
+at = 0xC7D81
+call = "Dw3FourMessageTextJp"
+# Players 3 and 4 join at the character select of Free and Musou Mode (src/game/guard_join.cpp)
+[[hook]]  # Free Mode, the select about to run
+at = 0x85BFA
+call = "Dw3GuardJoinOpen"
+[[hook]]  # ... again after the Preparation
+at = 0x85C83
+call = "Dw3GuardJoinReopen"
+[[hook]]  # ... over: the Team Select; canceled, the players pick again
+at = 0x85C10
+call = "Dw3GuardJoinFree"
+on_true = 0x85BFA
+[[hook]]
+at = 0x85C99
+call = "Dw3GuardJoinFree"
+on_true = 0x85BFA
+[[hook]]  # ... the slots filled
+at = 0x85C41
+call = "Dw3GuardJoinApply"
+[[hook]]  # Musou Mode, the same
+at = 0x85A59
+call = "Dw3GuardJoinOpen"
+[[hook]]
+at = 0x85AE0
+call = "Dw3GuardJoinReopen"
+[[hook]]
+at = 0x85A6E
+call = "Dw3GuardJoinMusou"
+on_true = 0x85ACF
+[[hook]]
+at = 0x85AF5
+call = "Dw3GuardJoinMusou"
+on_true = 0x85ACF
+[[hook]]
+at = 0x85AAF
+call = "Dw3GuardJoinApply"
+[[hook]]  # player 2 joins at the Preparation: the same
+at = 0x6E32F
+call = "Dw3GuardJoinLate"
+[[hook]]
+at = 0x6E341
+call = "Dw3GuardJoinLateTeam"
+[[hook]]
+at = 0x6E37C
+call = "Dw3GuardJoinApply"
+[[hook]]  # the slots about to be filled anew: nobody has joined
+at = 0x86C30
+call = "Dw3GuardJoinForget"
+[[hook]]  # ... a battle runner is over
+at = 0xBB620
+call = "Dw3GuardJoinForget"
+[[hook]]  # the Team Select's list: everyone unlocked but the players' officers
+at = 0x381DE
+call = "Dw3GuardJoinSlot"
+[[hook]]
+at = 0x36D0F
+call = "Dw3GuardJoinListed"
+[[hook]]  # who joined is no saved bodyguard: at the battle's end
+at = 0xBAC29
+call = "Dw3GuardJoinKeepRecord"
+on_true = 0xBAC32
+[[hook]]  # ... and leaving the bodyguard page
+at = 0x22330
+call = "Dw3GuardJoinPage"
+on_true = 0x2238E
+# Players 3 and 4's defeats count for players 1 and 2 in Free and Musou Mode (src/game/guard_tally.cpp)
+[[hook]]  # an officer beaten: the worthy opponents, the points
+at = 0xDA6B9
+call = "Dw3GuardTally"
+[[hook]]  # the battle's end: the K.O.s, before their merit
+at = 0x43030
+call = "Dw3GuardTallyEnd"
+[[hook]]  # players 3 and 4 held back at the gates on a horse too (src/game/guard_bounds.cpp)
+at = 0x75989
+call = "Dw3GuardBoundsHorse"
+[[hook]]  # players 3 and 4's horses stay where they were left, out of sight too (src/game/guard_players.cpp)
+at = 0x784A1
+call = "Dw3GuardHorseStays"
+on_true = 0x784BD
