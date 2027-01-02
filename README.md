@@ -51,6 +51,8 @@ refused, and the setup names what it found.
 
 ## Installation
 
+**With RecompLauncher:** install the port from [its page there](https://recomplauncher.com/game/dw3-xbe-recomp) and pick your disc images. It does the setup for you. To install it yourself instead:
+
 1. Download `DW3_PC_Port-v1.1.0-Windows-x64.zip` from the [latest release](https://github.com/XthemastaX/DW3-XBE-Recomp/releases/latest) (not "Source code") and extract it whole into a folder of its own. Any drive and folder name works, for example `D:\Games\DW3`
    (about 10 GB free space needed during setup). Keep the path short and in English letters, and outside Program Files
    and OneDrive. You can move or rename the folder later.
